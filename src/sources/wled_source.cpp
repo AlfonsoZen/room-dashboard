@@ -6,6 +6,7 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "core/log_tail.h"
 #include "net/http_json.h"
 
 namespace {
@@ -44,7 +45,7 @@ bool wled_poll(RoomState *state) {
     if (!http_json(WLED_HOST, WLED_PORT, WLED_STATE_PATH, "GET", String(), &body)) {
         state->wled_reachable = false;
         state->wled_failures++;
-        ESP_LOGW(TAG, "WLED no responde (%u fallos seguidos)", (unsigned)state->wled_failures);
+        RD_LOGW(TAG, "WLED no responde (%u fallos)", (unsigned)state->wled_failures);
         return false;
     }
 
@@ -55,7 +56,7 @@ bool wled_poll(RoomState *state) {
     if (err) {
         state->wled_reachable = false;
         state->wled_failures++;
-        ESP_LOGW(TAG, "JSON invalido de WLED: %s", err.c_str());
+        RD_LOGW(TAG, "JSON invalido de WLED: %s", err.c_str());
         return false;
     }
 
@@ -96,13 +97,13 @@ bool wled_poll(RoomState *state) {
 int wled_fetch_preset_names() {
     String body;
     if (!http_json(WLED_HOST, WLED_PORT, "/presets.json", "GET", String(), &body)) {
-        ESP_LOGW(TAG, "no se pudieron leer los presets");
+        RD_LOGW(TAG, "no se pudieron leer los presets");
         return 0;
     }
 
     JsonDocument doc;
     if (deserializeJson(doc, body)) {
-        ESP_LOGW(TAG, "presets.json invalido");
+        RD_LOGW(TAG, "presets.json invalido");
         return 0;
     }
 
@@ -119,7 +120,7 @@ int wled_fetch_preset_names() {
         strncpy(g_preset_names[id], name, WLED_PRESET_NAME_LEN - 1);
         g_preset_names[id][WLED_PRESET_NAME_LEN - 1] = '\0';
         found++;
-        ESP_LOGI(TAG, "preset %d = '%s'", id, g_preset_names[id]);
+        RD_LOGI(TAG, "preset %d = '%s'", id, g_preset_names[id]);
     }
     return found;
 }

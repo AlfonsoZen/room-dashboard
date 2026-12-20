@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 
 #include "core/config.h"
+#include "core/log_tail.h"
 #include "core/state_types.h"
 #include "frame/divoom_client.h"
 #include "frame/greetings.h"
@@ -67,7 +68,7 @@ void task_wifi(void *pv) {
     for (;;) {
         if (WiFi.status() != WL_CONNECTED) {
             digitalWrite(STATUS_LED_PIN, HIGH);
-            ESP_LOGI(TAG, "conectando a %s", WIFI_SSID);
+            RD_LOGI(TAG, "conectando a %s", WIFI_SSID);
             WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
             uint32_t waited = 0;
@@ -77,11 +78,11 @@ void task_wifi(void *pv) {
             }
 
             if (WiFi.status() == WL_CONNECTED) {
-                ESP_LOGI(TAG, "Wi-Fi ok, IP: %s", WiFi.localIP().toString().c_str());
+                RD_LOGI(TAG, "Wi-Fi ok, IP: %s", WiFi.localIP().toString().c_str());
                 digitalWrite(STATUS_LED_PIN, LOW);
                 backoff_ms = 1000;
             } else {
-                ESP_LOGW(TAG, "sin Wi-Fi, reintento en %lums", (unsigned long)backoff_ms);
+                RD_LOGW(TAG, "sin Wi-Fi, reintento en %lums", (unsigned long)backoff_ms);
                 vTaskDelay(pdMS_TO_TICKS(backoff_ms));
                 backoff_ms = min(backoff_ms * 2, (uint32_t)60000);
             }
@@ -107,12 +108,12 @@ void task_dashboard(void *pv) {
     // Los nombres de los presets se leen una sola vez: casi nunca cambian y
     // /presets.json es grande comparado con /json/state.
     const int presets = wled_fetch_preset_names();
-    ESP_LOGI(TAG, "%d presets de WLED cacheados", presets);
+    RD_LOGI(TAG, "%d presets de WLED en cache", presets);
 
     if (frame_ping()) {
-        ESP_LOGI(TAG, "marco responde en %s:%d", FRAME_HOST, FRAME_PORT);
+        RD_LOGI(TAG, "marco responde en %s:%d", FRAME_HOST, FRAME_PORT);
     } else {
-        ESP_LOGW(TAG, "el marco NO responde; revisar FRAME_HOST en secrets.h");
+        RD_LOGW(TAG, "el marco NO responde; revisar FRAME_HOST en secrets.h");
     }
 
     Scene last_scene = Scene::UNKNOWN;
@@ -165,7 +166,7 @@ void task_dashboard(void *pv) {
         if (override_active && (now - override_started_ms) >= MANUAL_OVERRIDE_MS) {
             override_active = false;
             layout_installed = false; // fuerza reinstalacion al retomar
-            ESP_LOGI(TAG, "override vencido, retomando el control del marco");
+            RD_LOGI(TAG, "override vencido, retomo el marco");
         }
 
         if ((now - last_clock_check_ms) >= CLOCK_CHECK_INTERVAL_MS) {
@@ -179,8 +180,7 @@ void task_dashboard(void *pv) {
                 if (expected_clock_id >= 0 && clock_id != expected_clock_id && !override_active) {
                     override_active = true;
                     override_started_ms = now;
-                    ESP_LOGI(TAG, "el dial cambio (%ld -> %ld): alguien esta usando la app, "
-                                  "cediendo el control %lu min",
+                    RD_LOGI(TAG, "dial %ld->%ld: es una persona, cedo %lu min",
                              (long)expected_clock_id, (long)clock_id,
                              (unsigned long)(MANUAL_OVERRIDE_MS / 60000UL));
                 }
@@ -213,7 +213,7 @@ void task_dashboard(void *pv) {
         // texto del final del ciclo ya lo lleva.
         if ((now - last_greeting_ms) >= GREETING_ROTATE_MS) {
             last_greeting_ms = now;
-            ESP_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
+            RD_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
         }
 
         const bool scene_is_new = (local.scene != last_scene);
@@ -251,13 +251,13 @@ void task_dashboard(void *pv) {
                 }
                 ok = frame_set_ambient_light(local.r, local.g, local.b, pct);
                 if (ok) {
-                    ESP_LOGI(TAG, "LEDs del marco -> #%02X%02X%02X al %u%%",
+                    RD_LOGI(TAG, "LEDs #%02X%02X%02X al %u%%",
                              local.r, local.g, local.b, (unsigned)pct);
                 }
             } else {
                 ok = frame_ambient_off();
                 if (ok) {
-                    ESP_LOGI(TAG, "LEDs del marco -> apagados (luces del cuarto apagadas)");
+                    RD_LOGI(TAG, "LEDs apagados (cuarto apagado)");
                 }
             }
 
@@ -278,6 +278,10 @@ void task_dashboard(void *pv) {
 
 void setup() {
     Serial.begin(115200);
+
+    // Antes que cualquier otra cosa que loguee: asi el primer arranque ya
+    // queda capturado en la cola que se pinta en el marco.
+    log_tail_begin();
 
     pinMode(STATUS_LED_PIN, OUTPUT);
     digitalWrite(STATUS_LED_PIN, HIGH);

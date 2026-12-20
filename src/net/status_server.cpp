@@ -7,6 +7,7 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "core/log_tail.h"
 #include "frame/greetings.h"
 #include "sources/wled_source.h"
 #include "net/ota.h"
@@ -69,6 +70,11 @@ void handle_root() {
     doc["scene"] = scene_name(s.scene);
     doc["greeting"] = greeting_current();
 
+    JsonArray log = doc["log"].to<JsonArray>();
+    for (size_t i = 0; i < LOG_TAIL_LINES; i++) {
+        log.add(log_tail_line(i));
+    }
+
     String out;
     serializeJson(doc, out);
     g_server.send(200, "application/json", out);
@@ -104,7 +110,7 @@ void handle_update_result() {
                   failed ? "{\"ok\":false}" : "{\"ok\":true,\"reiniciando\":true}");
 
     if (!failed) {
-        ESP_LOGW(TAG, "firmware nuevo escrito, reiniciando");
+        RD_LOGW(TAG, "firmware nuevo escrito, reiniciando");
         delay(400);
         ESP.restart();
     } else {
@@ -121,29 +127,29 @@ void handle_update_upload() {
             // resultado: para cuando ese corre, el binario ya se escribio.
             g_upload_authorized = g_server.authenticate("ota", OTA_PASSWORD);
             if (!g_upload_authorized) {
-                ESP_LOGW(TAG, "subida rechazada: credenciales invalidas");
+                RD_LOGW(TAG, "subida rechazada: credenciales invalidas");
                 return;
             }
             ota_set_in_progress(true);
-            ESP_LOGW(TAG, "recibiendo firmware '%s'; el dashboard se pausa", up.filename.c_str());
+            RD_LOGW(TAG, "recibiendo firmware, dashboard en pausa");
             if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-                ESP_LOGE(TAG, "Update.begin fallo");
+                RD_LOGE(TAG, "Update.begin fallo");
             }
             break;
 
         case UPLOAD_FILE_WRITE:
             if (!g_upload_authorized) return;
             if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-                ESP_LOGE(TAG, "Update.write incompleto");
+                RD_LOGE(TAG, "Update.write incompleto");
             }
             break;
 
         case UPLOAD_FILE_END:
             if (!g_upload_authorized) return;
             if (Update.end(true)) {
-                ESP_LOGI(TAG, "%u bytes recibidos y verificados", (unsigned)up.totalSize);
+                RD_LOGI(TAG, "%u bytes recibidos y verificados", (unsigned)up.totalSize);
             } else {
-                ESP_LOGE(TAG, "Update.end fallo (error %u)", (unsigned)Update.getError());
+                RD_LOGE(TAG, "Update.end fallo (error %u)", (unsigned)Update.getError());
             }
             break;
 
@@ -152,7 +158,7 @@ void handle_update_upload() {
             if (g_upload_authorized) {
                 Update.abort();
                 ota_set_in_progress(false);
-                ESP_LOGW(TAG, "subida abortada");
+                RD_LOGW(TAG, "subida abortada");
             }
             break;
     }
@@ -168,7 +174,7 @@ void status_server_begin(RoomState (*provider)()) {
         g_server.send(404, "application/json", "{\"error\":\"solo existe /\"}");
     });
     g_server.begin();
-    ESP_LOGI(TAG, "servidor de estado en http://%s:%d/ (POST /update para firmware)",
+    RD_LOGI(TAG, "estado en http://%s:%d/ (+ POST /update)",
              WiFi.localIP().toString().c_str(), STATUS_PORT);
 }
 

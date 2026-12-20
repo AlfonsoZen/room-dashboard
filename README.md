@@ -59,6 +59,39 @@ una **escena**, y empuja al marco. Los textos se parchean en cada ciclo porque
 son baratos (~200 B); el layout completo solo se reinstala cuando cambia la
 escena o cada 60 s como keepalive.
 
+### Las seis líneas
+
+| Slot | Contenido |
+|---|---|
+| 10 | **Saludo** aleatorio, 28 variantes, rota cada 10 min |
+| 11 | **Luces**: `apagadas` / nombre del preset / escena + % |
+| 12 | **Pomodoro**: vacío salvo que haya sesión activa |
+| 13–15 | **Cola de logs**, abajo del todo, estilo terminal |
+
+Las líneas de `PC`, `net` (RSSI) y `flota` (WLED ok / heap) se quitaron: la
+primera porque su proyecto está pausado, la segunda porque era diagnóstico
+que no dice nada en el día a día, y la tercera porque la cola de logs la
+absorbe con más contexto — cuando WLED se cae, el log lo dice y se queda
+visible, en vez de ser un campo que hay que interpretar.
+
+Un slot vacío se "oculta" mandándole `""`: el firmware del marco no permite
+quitar elementos de un layout ya instalado, solo parchear su texto.
+
+### La cola de logs
+
+`core/log_tail.*` guarda los últimos 3 renglones y los pinta abajo.
+
+> **Trampa de Arduino-ESP32:** `esp32-hal-log.h` **redefine `ESP_LOGI`** como
+> `log_i` → `log_printf`, que es `printf` pelón y **no pasa por
+> `esp_log_set_vprintf`** (línea 211 del header instalado). Enganchar
+> `esp_log` NO captura los logs propios — el primer intento salió con la cola
+> vacía por esto. Por eso hay dos caminos: el hook de `esp_log` (atrapa lo que
+> venga del stack de IDF/Wi-Fi) y las macros **`RD_LOGI/W/E`**, que empujan a
+> la cola y reenvían a `ESP_LOGx` para que el serial se vea igual.
+
+Los mensajes se escriben cortos a propósito: caben 48 caracteres y más allá
+se corta a media palabra.
+
 ### El override manual del dial
 
 Ese keepalive pelearía con el usuario: si eliges otro reloj desde la app del

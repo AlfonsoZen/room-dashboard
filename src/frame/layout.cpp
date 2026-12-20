@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <stdio.h>
 
+#include "core/log_tail.h"
 #include "frame/greetings.h"
 #include "sources/wled_source.h"
 
@@ -39,6 +40,19 @@ void lights_line(const RoomState &st, char *buf, size_t n) {
     } else {
         snprintf(buf, n, "Luces: %s  %u%%", scene_label(st.scene), pct);
     }
+}
+
+// Linea del Pomodoro. Cadena vacia = el slot no se ve. Es la forma de
+// "ocultar" un elemento: el firmware del marco no permite quitarlos de un
+// layout ya instalado, solo parchear su texto.
+void pomodoro_line(const RoomState &st, char *buf, size_t n) {
+    if (!st.pomodoro_active) {
+        buf[0] = '\0';
+        return;
+    }
+    const unsigned m = st.pomodoro_remaining_s / 60U;
+    const unsigned sec = st.pomodoro_remaining_s % 60U;
+    snprintf(buf, n, "Pomodoro  %02u:%02u", m, sec);
 }
 
 // Agrega un elemento de texto con la geometria comun.
@@ -110,12 +124,18 @@ String layout_build(const RoomState &state) {
     char lights[64];
     lights_line(state, lights, sizeof(lights));
 
-    add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,  greeting_current());
+    char pomo[32];
+    pomodoro_line(state, pomo, sizeof(pomo));
+
+    add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,   greeting_current());
     add_text(list, SLOT_LIGHTS,   400, 36, COLOR_WARN, lights);
-    add_text(list, SLOT_POMO,     470, 36, COLOR_DIM,  "Pomodoro: --");
-    add_text(list, SLOT_NET,      540, 28, COLOR_DIM,  "net: --");
-    add_text(list, SLOT_HEALTH,   600, 28, COLOR_DIM,  "flota: --");
-    add_text(list, SLOT_NOTE,     660, 28, COLOR_DIM,  "");
+    add_text(list, SLOT_POMO,     470, 36, COLOR_OK,   pomo);
+
+    // Cola de logs, abajo del todo y en monoespaciado visual: el mas
+    // reciente arriba. Color tenue para que no compita con el saludo.
+    add_text(list, SLOT_LOG0, 1060, 22, COLOR_DIM, log_tail_line(0));
+    add_text(list, SLOT_LOG1, 1095, 22, COLOR_DIM, log_tail_line(1));
+    add_text(list, SLOT_LOG2, 1130, 22, COLOR_DIM, log_tail_line(2));
 
     // Relleno de 1x1 fuera de la vista. El firmware cachea las propiedades
     // de cada elemento por (Type, posicion-en-DispList), no por ID: si se
@@ -164,26 +184,16 @@ String layout_text_patch(const RoomState &state) {
     {
         JsonObject o = list.add<JsonObject>();
         o["ID"] = SLOT_POMO;
-        o["TextMessage"] = "Pomodoro: --";
-    }
-    {
-        JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_NET;
-        snprintf(buf, sizeof(buf), "net %ld dBm  up %lus",
-                 (long)state.wifi_rssi, (unsigned long)state.uptime_s);
+        pomodoro_line(state, buf, sizeof(buf));
         o["TextMessage"] = buf;
     }
-    {
+
+    // Los tres renglones de log se mandan en cada ciclo: es lo que los
+    // mantiene vivos en pantalla.
+    for (int i = 0; i < LOG_TAIL_LINES; i++) {
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_HEALTH;
-        if (state.wled_reachable) {
-            snprintf(buf, sizeof(buf), "WLED ok  heap %luK",
-                     (unsigned long)(state.free_heap / 1024));
-        } else {
-            snprintf(buf, sizeof(buf), "WLED CAIDO (%lu)",
-                     (unsigned long)state.wled_failures);
-        }
-        o["TextMessage"] = buf;
+        o["ID"] = SLOT_LOG0 + i;
+        o["TextMessage"] = log_tail_line(i);
     }
 
     String out;

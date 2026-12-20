@@ -18,12 +18,21 @@ const char *layout_scene_asset(Scene scene);
 enum TextSlot : int {
     SLOT_GREETING = 10,   // saludo aleatorio (ver frame/greetings.h)
     SLOT_LIGHTS   = 11,   // "Luces: apagadas" / "Aurora" / "Calido 78%"
-    SLOT_POMO     = 12,   // Pomodoro
-    SLOT_NET      = 13,   // RSSI + uptime de esta placa
-    SLOT_HEALTH   = 14,   // salud de la flota
-    SLOT_NOTE     = 15,   // libre
+    SLOT_POMO     = 12,   // Pomodoro: VACIO salvo que haya uno activo
+    SLOT_LOG0     = 13,   // cola de logs, el mas reciente
+    SLOT_LOG1     = 14,
+    SLOT_LOG2     = 15,   // el mas viejo de los tres
 };
 
-// El slot de la PC se quito: el proyecto de ../wake-up-system esta pausado
-// hasta 2027 y la linea mostraba "PC: --" permanentemente. Un dashboard con
-// campos muertos entrena a no mirarlo.
+// Historia de los slots:
+//
+// - El de la PC se quito: ../wake-up-system esta pausado hasta 2027 y la
+//   linea mostraba "PC: --" permanentemente. Un dashboard con campos
+//   muertos entrena a no mirarlo.
+// - El de "net" (RSSI + uptime) se quito: era diagnostico puro y no decia
+//   nada util en el dia a dia.
+// - El de "flota" (WLED ok / heap) se quito porque la cola de logs lo
+//   absorbe con mas contexto: cuando WLED se cae, el log lo dice y se queda
+//   visible en vez de ser un campo que hay que interpretar.
+// - El del Pomodoro sigue, pero ahora es dinamico: vacio mientras no haya
+//   sesion activa.

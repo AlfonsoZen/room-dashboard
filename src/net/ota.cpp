@@ -4,6 +4,7 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "core/log_tail.h"
 
 namespace {
 const char *TAG = "ota";
@@ -16,11 +17,11 @@ void ota_begin() {
 
     ArduinoOTA.onStart([]() {
         g_in_progress = true;
-        ESP_LOGW(TAG, "subida OTA iniciada; el dashboard se pausa");
+        RD_LOGW(TAG, "OTA iniciada, dashboard en pausa");
     });
 
     ArduinoOTA.onEnd([]() {
-        ESP_LOGW(TAG, "subida OTA completa, reiniciando");
+        RD_LOGW(TAG, "OTA completa, reiniciando");
         // No se limpia g_in_progress: el aparato reinicia enseguida, y
         // dejarlo en true evita que el dashboard mande un ultimo request
         // durante el reinicio.
@@ -28,11 +29,11 @@ void ota_begin() {
 
     ArduinoOTA.onError([](ota_error_t error) {
         g_in_progress = false; // fallo: hay que volver a operar normal
-        ESP_LOGE(TAG, "error de OTA (%u)", (unsigned)error);
+        RD_LOGE(TAG, "error de OTA (%u)", (unsigned)error);
     });
 
     ArduinoOTA.begin();
-    ESP_LOGI(TAG, "OTA lista como '%s'", NET_HOSTNAME);
+    RD_LOGI(TAG, "OTA lista como '%s'", NET_HOSTNAME);
 }
 
 void ota_handle() {

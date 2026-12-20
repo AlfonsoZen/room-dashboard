@@ -31,6 +31,14 @@ struct RoomState {
     // --- derivado ---
     Scene scene;
 
+    // --- pomodoro ---
+    // Hoy nadie los llena: el Pomodoro vive en el puente Node.js de
+    // ../cob-rgbw-led-strip, que no corre. La linea del marco se queda
+    // VACIA mientras pomodoro_active sea false, en vez de mostrar
+    // "Pomodoro: --" permanentemente.
+    bool pomodoro_active;
+    uint32_t pomodoro_remaining_s;
+
     // --- marco ---
     // Viven aqui para que el servidor de estado pueda publicarlos sin
     // hablarle al marco por su cuenta.

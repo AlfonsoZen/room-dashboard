@@ -4,6 +4,7 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "core/log_tail.h"
 #include "frame/layout.h"
 #include "net/http_json.h"
 
@@ -58,7 +59,7 @@ bool frame_screen(bool on) {
 
 bool frame_install_layout(const RoomState &state) {
     String payload = layout_build(state);
-    ESP_LOGI(TAG, "instalando layout (%u bytes)", (unsigned)payload.length());
+    RD_LOGI(TAG, "instalando layout (%u bytes)", (unsigned)payload.length());
     return frame_command(payload);
 }
 

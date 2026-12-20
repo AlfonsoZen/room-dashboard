@@ -6,6 +6,7 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "core/log_tail.h"
 
 namespace {
 const char *TAG = "http_json";
@@ -33,7 +34,7 @@ bool http_json(const char *host,
         http.setConnectTimeout(HTTP_TIMEOUT_MS);
 
         if (!http.begin(url)) {
-            ESP_LOGW(TAG, "begin() fallo para %s", url.c_str());
+            RD_LOGW(TAG, "begin() fallo para %s", url.c_str());
             continue;
         }
 
@@ -52,7 +53,7 @@ bool http_json(const char *host,
             return true;
         }
 
-        ESP_LOGW(TAG, "%s %s -> HTTP %d (intento %d)", method, url.c_str(), code, attempt + 1);
+        RD_LOGW(TAG, "%s %s -> HTTP %d (intento %d)", method, url.c_str(), code, attempt + 1);
         http.end();
     }
 
@@ -74,13 +75,13 @@ bool frame_command(const String &json, String *out_body) {
     // "ReturnCode":0 a mano -- hay que parsear.
     JsonDocument doc;
     if (deserializeJson(doc, body)) {
-        ESP_LOGW(TAG, "respuesta del marco no es JSON valido");
+        RD_LOGW(TAG, "respuesta del marco no es JSON valido");
         return false;
     }
 
     int rc = doc["ReturnCode"] | -1;
     if (rc != 0) {
-        ESP_LOGW(TAG, "el marco rechazo el comando: ReturnCode=%d", rc);
+        RD_LOGW(TAG, "el marco rechazo el comando: ReturnCode=%d", rc);
         return false;
     }
     return true;
