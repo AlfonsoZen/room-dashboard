@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <string.h>
+#include <time.h>
 #include <stdio.h>
 
 #include "core/log_tail.h"
@@ -90,7 +91,18 @@ void add_text(JsonArray list, int id, int y, int font_size, const char *color, c
 // color restauraba el dial anterior ~1.5s y se veia como si el marco
 // "regresara al modo celular".
 int art_index(const RoomState &st) {
-    if (!st.lights_on) return -1;
+    if (!st.lights_on) {
+        // Luces apagadas: se elige entre el cuarto de dia y el de noche.
+        // Si el reloj todavia no sincronizo, se asume noche: es cuando mas
+        // se usa el aparato, y un cuarto oscuro de dia desentona menos que
+        // uno iluminado de madrugada.
+        struct tm t;
+        if (!getLocalTime(&t, 50)) {
+            return 5;
+        }
+        const bool de_dia = (t.tm_hour >= DAY_START_HOUR && t.tm_hour < DAY_END_HOUR);
+        return de_dia ? 4 : 5;
+    }
     const char *c = color_name(st.lights_on, st.r, st.g, st.b);
     if (strcmp(c, "rojo") == 0)    return 0;
     if (strcmp(c, "azul") == 0)    return 1;
@@ -100,6 +112,18 @@ int art_index(const RoomState &st) {
     if (strcmp(c, "magenta") == 0) return 3;
     if (strcmp(c, "rosa") == 0)    return 3;
     return -1;
+}
+
+const char *art_file(int idx) {
+    switch (idx) {
+        case 0: return "cuarto-rojo.png";
+        case 1: return "cuarto-azul.png";
+        case 2: return "cuarto-cian.png";
+        case 3: return "cuarto-morado.png";
+        case 4: return "cuarto-dia.png";
+        case 5: return "cuarto-noche.png";
+        default: return nullptr;
+    }
 }
 
 const char *art_variant(const RoomState &st) {
@@ -198,7 +222,7 @@ String layout_build(const RoomState &state) {
         }
 
         char url[200];
-        snprintf(url, sizeof(url), "%s/%s", ART_BASE, art_variant(state));
+        snprintf(url, sizeof(url), "%s/%s", ART_BASE, art_file(idx));
 
         JsonObject o = list.add<JsonObject>();
         o["ID"] = 30;

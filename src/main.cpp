@@ -107,6 +107,16 @@ void task_dashboard(void *pv) {
 
     greeting_init();
 
+    // Hora local, para elegir el pixel art de dia o de noche. No bloquea:
+    // si NTP tarda, art_index() asume noche hasta que sincronice.
+    configTzTime(TZ_STRING, NTP_SERVER);
+    struct tm t;
+    if (getLocalTime(&t, 4000)) {
+        RD_LOGI(TAG, "hora NTP: %02d:%02d", t.tm_hour, t.tm_min);
+    } else {
+        RD_LOGW(TAG, "NTP no respondio todavia");
+    }
+
     // Los nombres de los presets se leen una sola vez: casi nunca cambian y
     // /presets.json es grande comparado con /json/state.
     const int presets = wled_fetch_preset_names();

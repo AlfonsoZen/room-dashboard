@@ -183,6 +183,20 @@
 // Los Image tienen su propio tope de 10, aparte.
 #define FRAME_MAX_TEXT_VERIFIED 6
 
+// --- Hora local (NTP) ---
+//
+// La placa no sabia la hora. Hace falta para elegir entre el pixel art de
+// dia y el de noche cuando las luces estan apagadas.
+//
+// Mexico no observa horario de verano desde 2022, asi que CST6 fijo es
+// correcto y no hace falta cargar la base de zonas horarias.
+#define NTP_SERVER "pool.ntp.org"
+#define TZ_STRING "CST6"
+
+// Franja considerada "de dia" para elegir variante del pixel art.
+#define DAY_START_HOUR 7
+#define DAY_END_HOUR 19
+
 // --- Pixel art del cuarto ---
 //
 // Se sirve desde GitHub. VERIFICADO el 2026-12-20: los elementos Image SI
@@ -193,7 +207,16 @@
 // host nuevo.
 //
 // Ventaja sobre adb: cambiar el arte es un git push, no un cable.
-#define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets"
+// OJO con la carpeta /v2: ahi viven las imagenes con los canales R y B
+// PRE-INVERTIDOS. El decodificador del marco los intercambia al dibujar
+// (verificado el 2026-12-20: la madera salia azul, la pared azul salia
+// cafe, el cubo Rubik azulado), asi que invertirlos en el archivo cancela
+// el error y en pantalla se ven bien.
+//
+// La carpeta nueva ademas sirve de rompe-cache: el marco cachea el bitmap
+// por posicion-en-DispList y jamas vuelve a pedir la misma URL. Si hay que
+// corregir el arte otra vez, crear /v3 en vez de sobrescribir /v2.
+#define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets/v2"
 // ART_SIZE tiene que coincidir EXACTO con las dimensiones del PNG en
 // assets/. VERIFICADO el 2026-12-20 tras seis rondas de pruebas: el marco
 // NO escala las imagenes. Un elemento Image solo dibuja si la imagen viene
