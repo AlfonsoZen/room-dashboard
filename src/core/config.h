@@ -1,0 +1,125 @@
+#pragma once
+
+#include "core/secrets.h"
+
+// =====================================================================
+// Red
+// =====================================================================
+
+// El marco expone su API local en HTTP plano, sin autenticacion, en el
+// puerto 9000. Nunca exponer este puerto a internet.
+#define FRAME_PORT 9000
+#define FRAME_PATH "/divoom_api"
+
+// WLED responde en el puerto 80.
+#define WLED_PORT 80
+#define WLED_STATE_PATH "/json/state"
+
+// Segmento de WLED que representa "el color del cuarto".
+//
+// VERIFICADO el 2026-12-19 contra 192.168.0.248: la topologia de 3
+// segmentos del diseno YA EXISTE en el dispositivo (seg 0: 0->60 lateral
+// izq, seg 1: 60->180 las 3 centrales, seg 2: 180->240 lateral der). Esto
+// deja OBSOLETO el desajuste D3 de ../cob-rgbw-led-strip/CLAUDE.md, que
+// decia que solo habia un segmento.
+//
+// Se lee el 1 (central) y no el 0: los laterales siguen reactivos al audio
+// y su color cambia solo con la musica, mientras que el central es el que
+// lleva color intencional y el que toma el Pomodoro. Un dashboard que
+// espeje los laterales estaria mostrando el beat, no el estado del cuarto.
+#define WLED_MAIN_SEGMENT 1
+
+// Timeout por request HTTP. MEDIDO el 2026-12-19: WLED responde en 90-140ms,
+// pero el marco tiene ping de ~2000ms con 50% de perdida de paquetes (no es
+// un aparato rapido en red). 8s deja margen para un reintento interno suyo
+// sin que el ESP32 se rinda antes de tiempo.
+#define HTTP_TIMEOUT_MS 8000
+
+// Reintentos por request antes de darse por vencido en este ciclo.
+#define HTTP_MAX_RETRIES 2
+#define HTTP_RETRY_BACKOFF_MS 400
+
+// =====================================================================
+// Cadencias
+// =====================================================================
+
+// Cada cuanto se consulta el estado de WLED.
+#define WLED_POLL_INTERVAL_MS 2000
+
+// Cada cuanto se empujan los textos al marco, aunque nada haya cambiado.
+// Sirve de "keepalive" visual: si el marco se reinicia o alguien le cambia
+// el dial desde la app, el layout se vuelve a imponer.
+#define FRAME_FULL_REFRESH_MS 60000
+
+// Minimo entre dos reinstalaciones de layout (EnterCustomControlMode). El
+// cambio de escena es caro comparado con un parche de texto, asi que se
+// limita para que un parpadeo de las luces no provoque una rafaga.
+#define SCENE_CHANGE_COOLDOWN_MS 5000
+
+// =====================================================================
+// Escenas (imagenes pre-horneadas en el almacenamiento del marco)
+// =====================================================================
+
+// Las imagenes NO se pueden parchear en vivo ni servir desde la LAN: las
+// URLs de los elementos Image las resuelve la nube de Divoom, y solo
+// f.divoom-gz.com esta en whitelist de forma confiable. El rodeo es dejar
+// los JPG en el propio aparato (64 GB) y referenciarlos con
+// BackgroudImageLocalFlag = 1.
+//
+// Se empujan UNA sola vez, por USB, desde una PC con adb:
+//     adb push cuarto_rojo.jpg /userdata/rd_cuarto_rojo.jpg
+//
+// Despues de eso la PC sale del circuito para siempre. Prefijo "rd_" para
+// no mezclarlas con los presets de fabrica de Divoom.
+#define SCENE_PATH_OFF    "/userdata/rd_apagado.jpg"
+#define SCENE_PATH_WARM   "/userdata/rd_calido.jpg"
+#define SCENE_PATH_COOL   "/userdata/rd_frio.jpg"
+#define SCENE_PATH_RED    "/userdata/rd_rojo.jpg"
+#define SCENE_PATH_FOCUS  "/userdata/rd_focus.jpg"
+
+// Mientras no existan los JPG en el aparato, arrancar sin fondo evita que
+// el marco se quede en negro por una ruta invalida.
+#define SCENE_ASSETS_READY 0
+
+// =====================================================================
+// Layout del marco
+// =====================================================================
+
+// Lienzo en vertical. El panel es de 1280x800; montado en retrato, el
+// modo de control custom espera fondos de exactamente 800x1280.
+#define FRAME_CANVAS_W 800
+#define FRAME_CANVAS_H 1280
+
+// Topes por layout impuestos por el firmware del marco.
+#define FRAME_MAX_TEXT_SLOTS 6
+#define FRAME_MAX_IMAGE_SLOTS 10
+#define FRAME_MAX_NETDATA_SLOTS 6
+
+// ID de fuente. 52 es la que usa la comunidad por defecto; hay mas
+// disponibles via Channel/GetFontList (sin verificar en este aparato).
+#define FRAME_FONT_ID 52
+
+// Paleta (gruvbox dark, combina con las tiras en calido).
+#define COLOR_FG   "#ebdbb2"
+#define COLOR_BG   "#1d2021"
+#define COLOR_DIM  "#928374"
+#define COLOR_WARN "#fabd2f"
+#define COLOR_BAD  "#fb4934"
+#define COLOR_OK   "#b8bb26"
+
+// =====================================================================
+// Brillo
+// =====================================================================
+
+// El marco acepta 0-100. De noche baja solo para no gritar a medianoche.
+#define FRAME_BRIGHTNESS_DAY 70
+#define FRAME_BRIGHTNESS_NIGHT 15
+#define NIGHT_START_HOUR 23
+#define NIGHT_END_HOUR 7
+
+// =====================================================================
+// Diagnostico
+// =====================================================================
+
+// LED integrado de la placa. Parpadea mientras no hay Wi-Fi.
+#define STATUS_LED_PIN 2

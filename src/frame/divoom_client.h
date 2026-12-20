@@ -1,0 +1,46 @@
+#pragma once
+
+#include <Arduino.h>
+
+#include "core/state_types.h"
+
+// Capa de transporte hacia el Divoom Times Frame.
+//
+// Grado de confianza de cada comando (importa: Divoom no publico API
+// oficial para el Times Frame; todo esto viene de ingenieria inversa de la
+// comunidad):
+//
+//   ALTO   - Channel/GetClockInfo, Channel/SetBrightness, Channel/OnOffScreen
+//            Device/EnterCustomControlMode, Device/UpdateDisplayItems
+//            Device/ExitCustomControlMode
+//            (documentados en github.com/dragonpaw/divoom, docs/api.md)
+//
+//   BAJO   - Channel/SetRGBInfo
+//            Los parametros estan documentados para el Times Gate, NO para
+//            el Frame. Puede que el esquema coincida o puede que no. Es lo
+//            primero que hay que probar contra el aparato real.
+
+// Lee Channel/GetClockInfo. Sirve de ping: confirma IP correcta y que el
+// puerto 9000 responde.
+bool frame_ping(String *out_body = nullptr);
+
+bool frame_set_brightness(uint8_t pct_0_100);
+bool frame_screen(bool on);
+
+// Instala el layout completo. Caro: reinstala geometria y fondo.
+// OJO con el cache: el firmware indexa propiedades por (Type, posicion en
+// DispList), NO por ID. Reinstalar un layout del mismo largo reutiliza la
+// geometria vieja. layout_build() mete un elemento relleno al final para
+// forzar el refresco; ver el comentario ahi.
+bool frame_install_layout(const RoomState &state);
+
+// Parchea solo los textos. Barato: ~200 bytes de JSON, es el canal normal
+// de datos dinamicos.
+bool frame_patch_text(const RoomState &state);
+
+// Devuelve el marco a su dial normal. Llamar siempre al apagar/reiniciar,
+// para no dejarlo clavado en modo custom.
+bool frame_exit_custom();
+
+// --- SIN VERIFICAR --- Tine los 26 LEDs RGB del marco.
+bool frame_set_leds(uint8_t r, uint8_t g, uint8_t b);

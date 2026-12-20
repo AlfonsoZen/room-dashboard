@@ -1,1 +1,217 @@
 # room-dashboard
+
+**El estado real de mi cuarto, en una pantalla de vidrio.**
+
+Un ESP32 lee lo que están haciendo mis luces (y, con el tiempo, mi PC, mi
+Pomodoro y lo que se acumule) y lo publica en un **Divoom Times Frame** por la
+red local. Sin laptop encendida, sin nube propia, sin app.
+
+[![Platform](https://img.shields.io/badge/platform-ESP32-blue)](https://www.espressif.com/en/products/socs/esp32)
+[![Framework](https://img.shields.io/badge/framework-Arduino%20%2F%20PlatformIO-orange)](https://platformio.org/)
+[![Estado](https://img.shields.io/badge/estado-corriendo%20en%20hardware-brightgreen)]()
+
+> **Estado (2026-12-19):** flasheado y **corriendo en hardware real**. La
+> cadena WLED → ESP32 → marco funciona de punta a punta: un cambio de color en
+> WLED dispara la reinstalación del layout en 1–3 s, y el marco acepta todos
+> los comandos con `ReturnCode: 0`.
+>
+> **Lo que falta confirmar:** que el marco *realmente dibuje* el layout. Su API
+> devuelve `ReturnCode: 0` incluso para comandos que no implementa, así que la
+> aceptación no prueba nada — hace falta verificación visual. Ver
+> [Qué falta](#qué-falta).
+
+---
+
+## Por qué existe
+
+El puente de [`../cob-rgbw-led-strip`](../cob-rgbw-led-strip) corre en Node.js
+**en mi PC**. Mientras la PC esté apagada, no hay dashboard. Este firmware
+saca la computadora del circuito: una placa de ~5 dólares que vive conectada y
+habla con todo por LAN.
+
+No está en el ESP32 del `wake-up-system` a propósito: esa placa tiene un
+relevador soldado en paralelo al `PWR_SW` de la motherboard. Reflashear a cada
+rato el aparato que puede prender la PC sola es mala idea, y lo único que lo
+contiene es un `RELAY_COOLDOWN_MS` de 8 segundos.
+
+## Arquitectura
+
+```
+                    LAN (todo HTTP plano, sin TLS, sin nube)
+ ┌──────────────────┐
+ │ ESP32 + WLED     │  GET /json/state
+ │ 192.168.0.248    │◀─────────────────┐
+ │ 240 px, 1 seg.   │                  │
+ └──────────────────┘                  │
+                                       │
+ ┌──────────────────┐          ┌───────┴──────────────┐
+ │ Divoom Times     │          │  ESP32 room-dashboard│
+ │ Frame .148       │◀─────────│  .44  (esta placa)   │
+ │ :9000/divoom_api │  GET con │                      │
+ │ 800x1280         │  body    │  Core 0: task_wifi   │
+ │ 26 LEDs RGB      │  JSON    │  Core 0: task_dash   │
+ └──────────────────┘          │  Core 1: libre       │
+                               └──────────────────────┘
+```
+
+El ciclo es simple: cada 2 s lee `/json/state` de WLED, clasifica el color en
+una **escena**, y empuja al marco. Los textos se parchean en cada ciclo porque
+son baratos (~200 B); el layout completo solo se reinstala cuando cambia la
+escena o cada 60 s como keepalive.
+
+## Hardware
+
+| | |
+|---|---|
+| Cerebro | ESP32-D0WD-V3 rev v3.1, 4 MB flash, MAC `20:9b:a9:74:74:bc`, IP `192.168.0.44` |
+| Pantalla | Divoom Times Frame, 10.1" IPS semitransparente, 1280×800 |
+| | `192.168.0.148` · DeviceId 300470313 · Hardware 511 · MAC `4c:2f:7b:c8:cf:ef` |
+| | Linux (Allwinner/TinaLinux), 64 GB, Wi-Fi 6, 26 LEDs RGB, perilla |
+| Lee de | ESP32 con WLED 16.0.1 "Niji", 240 px, un solo segmento |
+
+## La API local del marco
+
+Divoom **no publicó API oficial** para el Times Frame. Todo lo de abajo viene
+de la comunidad — principalmente de
+[`dragonpaw/divoom`](https://github.com/dragonpaw/divoom) (`docs/api.md`), que
+es la mejor referencia que existe.
+
+El transporte es raro pero real: **GET con body JSON**.
+
+```sh
+curl -X GET -H 'Content-Type: application/json' \
+  --data '{"Command":"Channel/GetClockInfo"}' \
+  "http://$FRAME_IP:9000/divoom_api"
+```
+
+### Comandos que usa este firmware
+
+| Comando | Confianza | Para qué |
+|---|---|---|
+| `Channel/GetClockInfo` | alta | ping / verificar IP |
+| `Channel/SetBrightness` | alta | 0–100 |
+| `Channel/OnOffScreen` | alta | apagar de noche |
+| `Device/EnterCustomControlMode` | alta | instalar el layout |
+| `Device/UpdateDisplayItems` | alta | **parchear texto en vivo** |
+| `Device/ExitCustomControlMode` | alta | devolver el dial normal |
+| `Channel/SetRGBInfo` | **baja** | los 26 LEDs — payload sin verificar |
+
+### Tres trampas que ya están documentadas en el código
+
+1. **Los typos son parte del protocolo.** `BackgroudImageAddr` y
+   `BackgroudImageLocalFlag` van sin la "n". Escribirlos bien falla *en
+   silencio*.
+2. **El caché indexa por `(Type, posición-en-DispList)`, no por `ID`.**
+   Reinstalar un layout del mismo largo reutiliza la geometría vieja. El
+   workaround es el elemento relleno al final de `layout_build()`.
+3. **Las URLs de `Image` y `NetData` las resuelve la nube de Divoom**, no el
+   aparato. Una URL de tu LAN falla en silencio; solo `f.divoom-gz.com` está
+   en whitelist confiable.
+
+### Topes del firmware del marco
+
+6 elementos `Text`, 10 `Image`, 6 `NetData`. Solo los `Text` se pueden
+parchear en vivo.
+
+## Las escenas
+
+Las imágenes **no** se pueden parchear en vivo, así que el pixel art del cuarto
+se pre-hornea: un JPG por escena, empujado **una sola vez** por USB al
+almacenamiento del marco.
+
+```sh
+adb push cuarto_rojo.jpg /userdata/rd_cuarto_rojo.jpg
+```
+
+Después de eso la PC sale del circuito para siempre: cambiar de escena es solo
+un `EnterCustomControlMode` con otra ruta local. El aparato tiene 64 GB, así
+que caben cientos.
+
+`SCENE_ASSETS_READY` en `config.h` está en `0` mientras no existan los JPG, para
+que el marco no se quede en negro por una ruta inválida.
+
+## Instalación
+
+```sh
+cp src/core/secrets.example.h src/core/secrets.h
+$EDITOR src/core/secrets.h          # SSID, password, IP de WLED, IP del marco
+pio run                             # compilar
+pio run -t upload && pio device monitor
+```
+
+`secrets.h` está en `.gitignore`. **Nunca** committear credenciales a este
+repo.
+
+## Estructura
+
+```
+src/
+├── main.cpp              bootstrap + las dos tareas de FreeRTOS
+├── core/
+│   ├── config.h          pinout, cadencias, paleta, rutas de escenas
+│   ├── secrets.example.h plantilla (secrets.h real va gitignored)
+│   └── state_types.h     RoomState + enum Scene
+├── net/
+│   └── http_json.*       cliente HTTP (incluye el GET-con-body)
+├── sources/
+│   └── wled_source.*     poll de /json/state -> RoomState
+└── frame/
+    ├── divoom_client.*   comandos del marco
+    └── layout.*          construcción del DispList y del patch de texto
+```
+
+## Qué falta
+
+- [x] ~~Probarlo contra hardware real.~~ Hecho el 2026-12-19: la placa arranca,
+      conecta a Wi-Fi en 397 ms, alcanza el marco y reacciona a los cambios de
+      color de WLED en 1–3 s.
+- [ ] **Confirmar visualmente que el marco dibuja el layout.** Su API acepta
+      todo con `ReturnCode: 0`, incluidos comandos que no implementa
+      (`Channel/GetAllConf` y `Device/GetDeviceTime` contestan "ok" con payload
+      vacío), así que la respuesta del aparato NO es evidencia. Hay que mirar
+      la pantalla.
+- [ ] **Verificar `Channel/SetRGBInfo`.** Es el comando que haría que el marco
+      se tiña del color de las tiras — la mejor parte de la idea. Los
+      parámetros que tengo son del Times *Gate*. Plan: configurar el color a
+      mano desde la app y leer `Channel/GetAllConf` para ver la forma real.
+- [ ] **Reservar las IPs en el router.** `WLED_HOST` (.248), `FRAME_HOST`
+      (.148) y la propia placa (.44) son DHCP sin reserva. El firmware se rompe
+      solo cuando cambien.
+- [ ] **Rindir los JPG de las escenas** y empujarlos por adb.
+- [ ] **Publicar el estado de `wake-up-system`** para llenar los slots `PC` y
+      `Pomodoro`, hoy en placeholder.
+- [ ] Ajustar `scene_from_rgb()` viendo el resultado real. La clasificación
+      actual es deliberadamente burda.
+
+## Ideas abiertas
+
+Nada de esto está decidido — se irá descartando o adoptando con el tiempo. Ver
+la lista completa y el razonamiento en [`CLAUDE.md`](CLAUDE.md).
+
+**Dev:** semáforo de CI en los LEDs · estado de sesiones de agente · cola de
+PRs · salud de la flota de ESP32.
+**Estudiante:** siguiente clase + cuenta regresiva · flashcards pre-horneadas
+(repetición espaciada pasiva) · deadlines · modo estudio ligado al Pomodoro.
+**Deportista:** racha de días entrenados · recuperación del wearable en los
+LEDs · plan del día · clima para correr (widget nativo) · temporizador de
+descanso con la perilla *(si resulta legible por API — sin verificar)*.
+**Transversal:** modo según presencia · briefing de mañana · fotos y contador
+de aniversario.
+
+## Referencias
+
+- [`dragonpaw/divoom`](https://github.com/dragonpaw/divoom) — la mejor
+  documentación del modo custom. `docs/api.md` es de donde sale casi todo.
+- [`DivoomDevelop/divoom-wifi-python`](https://github.com/DivoomDevelop/divoom-wifi-python)
+  — SDK oficial-ish, 138 operaciones, hardware ID 510/511/512.
+- [`UltraQA/divoom-times-frame`](https://github.com/UltraQA/divoom-times-frame)
+  — editor local con preview y backup/restore.
+- [`codezninja/ha-divoom-local`](https://github.com/codezninja/ha-divoom-local)
+  — integración de Home Assistant, útil como referencia de comandos.
+
+## Proyectos hermanos
+
+- [`../wake-up-system`](../wake-up-system) — ESP32 que prende la PC con voz,
+  aplausos o Alexa.
+- [`../cob-rgbw-led-strip`](../cob-rgbw-led-strip) — WLED + SinricPro +
+  Pomodoro sobre 5 tiras FCOB.
