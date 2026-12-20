@@ -13,6 +13,7 @@
 #include "frame/greetings.h"
 #include "net/ota.h"
 #include "net/status_server.h"
+#include "sources/peers.h"
 #include "sources/wled_source.h"
 
 namespace {
@@ -149,6 +150,7 @@ void task_dashboard(void *pv) {
         xSemaphoreGive(g_state_mutex);
 
         wled_poll(&local);
+        peers_poll(&local);
         local.wifi_rssi = WiFi.RSSI();
         local.uptime_s = millis() / 1000;
         local.free_heap = ESP.getFreeHeap();

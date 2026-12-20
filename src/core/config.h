@@ -75,6 +75,16 @@
 // limita para que un parpadeo de las luces no provoque una rafaga.
 #define SCENE_CHANGE_COOLDOWN_MS 5000
 
+// --- Flota: las otras placas que se vigilan ---
+// 192.168.0.133 expone un JSON de estado en "/". Es la unica vigilable hoy:
+// el ESP32 de WLED corre firmware de fabrica y el de ../wake-up-system
+// todavia no tiene endpoint.
+#define PEER_PC_HOST "192.168.0.133"
+
+// El sondeo es lento a proposito: son eventos de otra placa, no telemetria
+// en vivo, y cada request compite con los del marco.
+#define PEER_POLL_INTERVAL_MS 15000
+
 // Cada cuanto cambia el saludo del slot principal.
 #define GREETING_ROTATE_MS (10UL * 60UL * 1000UL)
 
