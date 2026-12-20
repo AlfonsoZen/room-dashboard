@@ -7,6 +7,8 @@
 #include <esp_log.h>
 
 #include "core/config.h"
+#include "frame/greetings.h"
+#include "sources/wled_source.h"
 #include "net/ota.h"
 
 namespace {
@@ -53,6 +55,9 @@ void handle_root() {
     col.add(s.r);
     col.add(s.g);
     col.add(s.b);
+    wled["preset_id"] = s.preset_id;
+    const char *pname = wled_preset_name(s.preset_id);
+    wled["preset_name"] = pname ? pname : "";
 
     JsonObject frame = doc["frame"].to<JsonObject>();
     frame["host"] = FRAME_HOST;
@@ -62,6 +67,7 @@ void handle_root() {
     frame["override_left_s"] = s.override_left_s;
 
     doc["scene"] = scene_name(s.scene);
+    doc["greeting"] = greeting_current();
 
     String out;
     serializeJson(doc, out);

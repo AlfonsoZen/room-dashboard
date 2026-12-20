@@ -1,6 +1,10 @@
 #include "frame/layout.h"
 
 #include <ArduinoJson.h>
+#include <stdio.h>
+
+#include "frame/greetings.h"
+#include "sources/wled_source.h"
 
 #include "core/config.h"
 
@@ -14,6 +18,26 @@ const char *scene_label(Scene s) {
         case Scene::RED:   return "Rojo";
         case Scene::FOCUS: return "Focus";
         default:           return "?";
+    }
+}
+
+// Arma la linea de Luces. Prioridad: preset > color > apagado.
+// El nombre del preset gana porque es mas informativo que el color: cuando
+// corre "Aurora", decir "Morado 80%" describe un instante de un efecto que
+// esta cambiando, no lo que de verdad esta pasando.
+void lights_line(const RoomState &st, char *buf, size_t n) {
+    if (!st.lights_on) {
+        snprintf(buf, n, "Luces: apagadas");
+        return;
+    }
+
+    const char *preset = wled_preset_name(st.preset_id);
+    const unsigned pct = (st.brightness * 100U) / 255U;
+
+    if (preset != nullptr) {
+        snprintf(buf, n, "Luces: %s  %u%%", preset, pct);
+    } else {
+        snprintf(buf, n, "Luces: %s  %u%%", scene_label(st.scene), pct);
     }
 }
 
@@ -83,12 +107,15 @@ String layout_build(const RoomState &state) {
     }
 
     // Los 6 slots de texto, que es el tope del firmware.
-    add_text(list, SLOT_LIGHTS, 320, 48, COLOR_FG,   scene_label(state.scene));
-    add_text(list, SLOT_PC,     400, 36, COLOR_DIM,  "PC: --");
-    add_text(list, SLOT_POMO,   470, 36, COLOR_DIM,  "Pomodoro: --");
-    add_text(list, SLOT_NET,    540, 28, COLOR_DIM,  "net: --");
-    add_text(list, SLOT_HEALTH, 600, 28, COLOR_DIM,  "flota: --");
-    add_text(list, SLOT_NOTE,   660, 28, COLOR_DIM,  "");
+    char lights[64];
+    lights_line(state, lights, sizeof(lights));
+
+    add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,  greeting_current());
+    add_text(list, SLOT_LIGHTS,   400, 36, COLOR_WARN, lights);
+    add_text(list, SLOT_POMO,     470, 36, COLOR_DIM,  "Pomodoro: --");
+    add_text(list, SLOT_NET,      540, 28, COLOR_DIM,  "net: --");
+    add_text(list, SLOT_HEALTH,   600, 28, COLOR_DIM,  "flota: --");
+    add_text(list, SLOT_NOTE,     660, 28, COLOR_DIM,  "");
 
     // Relleno de 1x1 fuera de la vista. El firmware cachea las propiedades
     // de cada elemento por (Type, posicion-en-DispList), no por ID: si se
@@ -125,23 +152,14 @@ String layout_text_patch(const RoomState &state) {
 
     {
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_LIGHTS;
-        if (state.lights_on) {
-            snprintf(buf, sizeof(buf), "%s  %d%%", scene_label(state.scene),
-                     (int)((state.brightness * 100) / 255));
-        } else {
-            snprintf(buf, sizeof(buf), "Luces apagadas");
-        }
-        o["TextMessage"] = buf;
+        o["ID"] = SLOT_GREETING;
+        o["TextMessage"] = greeting_current();
     }
-
-    // Placeholders: estos tres slots se llenaran cuando wake-up-system
-    // publique su estado (ver "Ideas abiertas" en CLAUDE.md). Por ahora se
-    // mandan igual para que el layout no muestre texto obsoleto.
     {
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_PC;
-        o["TextMessage"] = "PC: --";
+        o["ID"] = SLOT_LIGHTS;
+        lights_line(state, buf, sizeof(buf));
+        o["TextMessage"] = buf;
     }
     {
         JsonObject o = list.add<JsonObject>();

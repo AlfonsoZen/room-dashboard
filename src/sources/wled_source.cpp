@@ -2,14 +2,20 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <string.h>
 #include <esp_log.h>
 
 #include "core/config.h"
 #include "net/http_json.h"
 
 namespace {
+
 const char *TAG = "wled";
-}
+
+// Cache de nombres de preset, indexado por id (1-based, de ahi el +1).
+char g_preset_names[WLED_MAX_PRESETS + 1][WLED_PRESET_NAME_LEN] = {};
+
+} // namespace
 
 Scene scene_from_rgb(bool on, uint8_t r, uint8_t g, uint8_t b) {
     if (!on) {
@@ -59,15 +65,68 @@ bool wled_poll(RoomState *state) {
     state->brightness = doc["bri"] | 0;
 
     // Lee el segmento central (ver WLED_MAIN_SEGMENT en config.h para el
-    // porque). Si el indice no existe, col queda nulo y se conserva el
-    // ultimo color conocido en vez de saltar a negro.
+    // porque).
+    //
+    // VERIFICADO el 2026-12-19: los 4 presets guardados ("Two Dots",
+    // "Breathe", "Aurora", "Colorwaves") son de UN SOLO segmento (0->240),
+    // asi que aplicar cualquiera COLAPSA la topologia de 3 y seg[1] deja de
+    // existir. Sin este fallback, el marco se quedaba mostrando el ultimo
+    // color conocido -- no crasheaba, pero mentia.
     JsonArrayConst col = doc["seg"][WLED_MAIN_SEGMENT]["col"][0];
+    if (col.isNull() || col.size() < 3) {
+        col = doc["seg"][0]["col"][0];
+        ESP_LOGD(TAG, "seg[%d] no existe (preset de 1 segmento), usando seg[0]",
+                 WLED_MAIN_SEGMENT);
+    }
+
     if (col.size() >= 3) {
         state->r = col[0] | 0;
         state->g = col[1] | 0;
         state->b = col[2] | 0;
     }
 
+    // ps = -1 cuando no hay preset activo. Tambien puede venir como 0.
+    int16_t ps = doc["ps"] | -1;
+    state->preset_id = (ps > 0) ? ps : -1;
+
     state->scene = scene_from_rgb(state->lights_on, state->r, state->g, state->b);
     return true;
+}
+
+int wled_fetch_preset_names() {
+    String body;
+    if (!http_json(WLED_HOST, WLED_PORT, "/presets.json", "GET", String(), &body)) {
+        ESP_LOGW(TAG, "no se pudieron leer los presets");
+        return 0;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, body)) {
+        ESP_LOGW(TAG, "presets.json invalido");
+        return 0;
+    }
+
+    int found = 0;
+    for (JsonPairConst kv : doc.as<JsonObjectConst>()) {
+        const int id = atoi(kv.key().c_str());
+        if (id < 1 || id > WLED_MAX_PRESETS) {
+            continue;
+        }
+        const char *name = kv.value()["n"] | "";
+        if (name[0] == '\0') {
+            continue;
+        }
+        strncpy(g_preset_names[id], name, WLED_PRESET_NAME_LEN - 1);
+        g_preset_names[id][WLED_PRESET_NAME_LEN - 1] = '\0';
+        found++;
+        ESP_LOGI(TAG, "preset %d = '%s'", id, g_preset_names[id]);
+    }
+    return found;
+}
+
+const char *wled_preset_name(int16_t id) {
+    if (id < 1 || id > WLED_MAX_PRESETS || g_preset_names[id][0] == '\0') {
+        return nullptr;
+    }
+    return g_preset_names[id];
 }

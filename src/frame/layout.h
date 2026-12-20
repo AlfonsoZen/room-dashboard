@@ -16,10 +16,14 @@ const char *layout_scene_asset(Scene scene);
 // IDs de los slots de texto. Son estables: el patch los referencia por ID,
 // asi que no reordenar sin actualizar layout_text_patch().
 enum TextSlot : int {
-    SLOT_LIGHTS = 10,   // estado de las luces / color
-    SLOT_PC     = 11,   // PC encendida o no (via wake-up-system)
-    SLOT_POMO   = 12,   // Pomodoro
-    SLOT_NET    = 13,   // RSSI + uptime de esta placa
-    SLOT_HEALTH = 14,   // salud de la flota de ESP32
-    SLOT_NOTE   = 15,   // libre
+    SLOT_GREETING = 10,   // saludo aleatorio (ver frame/greetings.h)
+    SLOT_LIGHTS   = 11,   // "Luces: apagadas" / "Aurora" / "Calido 78%"
+    SLOT_POMO     = 12,   // Pomodoro
+    SLOT_NET      = 13,   // RSSI + uptime de esta placa
+    SLOT_HEALTH   = 14,   // salud de la flota
+    SLOT_NOTE     = 15,   // libre
 };
+
+// El slot de la PC se quito: el proyecto de ../wake-up-system esta pausado
+// hasta 2027 y la linea mostraba "PC: --" permanentemente. Un dashboard con
+// campos muertos entrena a no mirarlo.

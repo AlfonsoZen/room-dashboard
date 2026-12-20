@@ -75,6 +75,14 @@
 // limita para que un parpadeo de las luces no provoque una rafaga.
 #define SCENE_CHANGE_COOLDOWN_MS 5000
 
+// Cada cuanto cambia el saludo del slot principal.
+#define GREETING_ROTATE_MS (10UL * 60UL * 1000UL)
+
+// Cuantos presets de WLED se cachean por nombre. Hoy hay 4 ("Two Dots",
+// "Breathe", "Aurora", "Colorwaves"), los mismos que estan atados a Alexa.
+#define WLED_MAX_PRESETS 16
+#define WLED_PRESET_NAME_LEN 24
+
 // =====================================================================
 // Escenas (imagenes pre-horneadas en el almacenamiento del marco)
 // =====================================================================

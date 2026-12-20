@@ -284,6 +284,23 @@ recompila nada (se nota: el build tarda ~1.6 s). Para forzar un binario nuevo
 —por ejemplo para verificar que una subida OTA de verdad reemplazó el
 firmware— hay que usar `pio run -t clean` primero.
 
+### D6 — Los presets de WLED colapsan la topología de 3 segmentos
+**VERIFICADO el 2026-12-19 leyendo `/presets.json`:** los 4 presets guardados
+("Two Dots", "Breathe", "Aurora", "Colorwaves") definen **un solo segmento
+(0→240)**. Aplicar cualquiera destruye los 3 segmentos del dispositivo.
+
+- [x] ~~Este firmware ya lo tolera~~: `wled_source.cpp` cae a `seg[0]` cuando
+      `seg[WLED_MAIN_SEGMENT]` no existe. Sin eso se quedaba mostrando el
+      último color conocido — no crasheaba, pero mentía.
+- [ ] **Afecta al Pomodoro de `../cob-rgbw-led-strip`, que no lo tolera.** Ese
+      diseño toma el segmento central (id 1) y deja los laterales reactivos al
+      audio. En cuanto Alexa aplique un preset, el id 1 deja de existir y el
+      Pomodoro escribe al vacío. Es el mismo D3 de aquel repo, que se creía
+      cerrado porque la topología ya existe en el dispositivo: existe, pero
+      cualquier preset la borra.
+- [ ] Arreglo real: regrabar los 4 presets con los 3 segmentos. Es trabajo en
+      la UI de WLED, no en código.
+
 ### D1 — Las dos IPs son dinámicas
 - [ ] `WLED_HOST` y `FRAME_HOST` son DHCP sin reserva en el router. El firmware
       se rompe solo cuando cambien. Es el mismo D1 abierto en

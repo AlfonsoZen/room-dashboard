@@ -9,6 +9,7 @@
 #include "core/config.h"
 #include "core/state_types.h"
 #include "frame/divoom_client.h"
+#include "frame/greetings.h"
 #include "net/ota.h"
 #include "net/status_server.h"
 #include "sources/wled_source.h"
@@ -101,6 +102,13 @@ void task_dashboard(void *pv) {
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 
+    greeting_init();
+
+    // Los nombres de los presets se leen una sola vez: casi nunca cambian y
+    // /presets.json es grande comparado con /json/state.
+    const int presets = wled_fetch_preset_names();
+    ESP_LOGI(TAG, "%d presets de WLED cacheados", presets);
+
     if (frame_ping()) {
         ESP_LOGI(TAG, "marco responde en %s:%d", FRAME_HOST, FRAME_PORT);
     } else {
@@ -116,6 +124,8 @@ void task_dashboard(void *pv) {
     // arranca en -1 ("todavia no se cual es") para que la primera lectura
     // solo establezca la linea base y no se interprete como intervencion.
     // Ultimo color empujado a los LEDs del marco. -1 = todavia ninguno.
+    uint32_t last_greeting_ms = 0;
+
     int16_t last_amb_r = -1, last_amb_g = -1, last_amb_b = -1;
     bool last_amb_on = false;
 
@@ -198,6 +208,13 @@ void task_dashboard(void *pv) {
             continue;
         }
         // --------------------------------------------------------------
+
+        // Rota el saludo. No fuerza reinstalacion del layout: el parche de
+        // texto del final del ciclo ya lo lleva.
+        if ((now - last_greeting_ms) >= GREETING_ROTATE_MS) {
+            last_greeting_ms = now;
+            ESP_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
+        }
 
         const bool scene_is_new = (local.scene != last_scene);
         const bool cooldown_ok = (now - last_scene_change_ms) >= SCENE_CHANGE_COOLDOWN_MS;

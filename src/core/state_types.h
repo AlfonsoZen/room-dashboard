@@ -23,6 +23,11 @@ struct RoomState {
     uint8_t brightness;      // 0-255, como lo reporta WLED
     uint8_t r, g, b;         // color primario del segmento 0
 
+    // Preset de WLED activo. -1 = ninguno (WLED lo reporta como ps: -1).
+    // Cuando hay uno, el marco muestra su NOMBRE en vez del color: es mas
+    // informativo decir "Aurora" que "Morado 80%".
+    int16_t preset_id;
+
     // --- derivado ---
     Scene scene;
 
@@ -45,6 +50,7 @@ inline RoomState room_state_init() {
     RoomState s = {};
     s.scene = Scene::UNKNOWN;
     s.frame_clock_id = -1;
+    s.preset_id = -1;
     return s;
 }
 
