@@ -20,3 +20,7 @@
 
 // IP del Divoom Times Frame. Tambien conviene reservarla.
 #define FRAME_HOST "192.168.0.0"
+
+// --- OTA (actualizacion de firmware por Wi-Fi) ---
+// Sin esto, cualquiera en la LAN puede reflashear la placa. No dejarlo vacio.
+#define OTA_PASSWORD "cambiame"

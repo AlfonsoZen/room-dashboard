@@ -9,6 +9,8 @@
 #include "core/config.h"
 #include "core/state_types.h"
 #include "frame/divoom_client.h"
+#include "net/ota.h"
+#include "net/status_server.h"
 #include "sources/wled_source.h"
 
 namespace {
@@ -17,6 +19,36 @@ const char *TAG = "main";
 
 RoomState g_state = room_state_init();
 SemaphoreHandle_t g_state_mutex = nullptr;
+
+// Copia del estado bajo mutex. Se le inyecta al servidor de estado para que
+// no tenga que conocer el mutex ni la variable global.
+RoomState snapshot_state() {
+    RoomState copy;
+    xSemaphoreTake(g_state_mutex, portMAX_DELAY);
+    copy = g_state;
+    xSemaphoreGive(g_state_mutex);
+    return copy;
+}
+
+// CORE 0: bombea OTA y el servidor de estado. Tarea propia y de prioridad
+// alta porque durante una subida OTA es ArduinoOTA.handle() quien escribe
+// la flash: si se atrasa, la subida se cae.
+void task_net(void *pv) {
+    (void)pv;
+
+    while (WiFi.status() != WL_CONNECTED) {
+        vTaskDelay(pdMS_TO_TICKS(250));
+    }
+
+    ota_begin();
+    status_server_begin(snapshot_state);
+
+    for (;;) {
+        ota_handle();
+        status_server_handle();
+        vTaskDelay(pdMS_TO_TICKS(NET_PUMP_INTERVAL_MS));
+    }
+}
 
 // CORE 0: mantiene el Wi-Fi arriba. Separada de la tarea del dashboard
 // para que una caida de red no congele la logica de pantalla.
@@ -89,6 +121,13 @@ void task_dashboard(void *pv) {
     uint32_t override_started_ms = 0;
 
     for (;;) {
+        // Durante una subida OTA no se le habla al marco: cada request
+        // tarda hasta 8s y le robaria tiempo de red a la actualizacion.
+        if (ota_in_progress()) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
+
         RoomState local;
         xSemaphoreTake(g_state_mutex, portMAX_DELAY);
         local = g_state;
@@ -119,6 +158,9 @@ void task_dashboard(void *pv) {
             last_clock_check_ms = now;
             int32_t clock_id = frame_get_clock_id();
 
+            local.frame_reachable = (clock_id >= 0);
+            local.frame_clock_id = clock_id;
+
             if (clock_id >= 0) {
                 if (expected_clock_id >= 0 && clock_id != expected_clock_id && !override_active) {
                     override_active = true;
@@ -131,6 +173,17 @@ void task_dashboard(void *pv) {
                 expected_clock_id = clock_id;
             }
         }
+
+        local.override_active = override_active;
+        local.override_left_s = override_active
+            ? (MANUAL_OVERRIDE_MS - (now - override_started_ms)) / 1000UL
+            : 0UL;
+
+        // Republica el estado ya con los campos del marco resueltos, para
+        // que el servidor de estado no muestre datos de hace un ciclo.
+        xSemaphoreTake(g_state_mutex, portMAX_DELAY);
+        g_state = local;
+        xSemaphoreGive(g_state_mutex);
 
         if (override_active) {
             // Nada de escribirle al marco mientras el usuario manda. No se
@@ -175,6 +228,7 @@ void setup() {
     // Ambas en Core 0. Core 1 queda libre a proposito: si algun dia esta
     // placa absorbe audio o ML (como la de ../wake-up-system), ahi va.
     xTaskCreatePinnedToCore(task_wifi, "wifi", 4096, nullptr, 2, nullptr, 0);
+    xTaskCreatePinnedToCore(task_net, "net", 8192, nullptr, 3, nullptr, 0);
     xTaskCreatePinnedToCore(task_dashboard, "dashboard", 8192, nullptr, 1, nullptr, 0);
 }
 

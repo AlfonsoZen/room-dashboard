@@ -60,7 +60,14 @@ por si esta placa algún día absorbe audio o ML como la de `../wake-up-system`.
 | Tarea | Core | Prio | Stack | Qué hace |
 |---|---|---|---|---|
 | `task_wifi` | 0 | 2 | 4096 | Conecta y mantiene Wi-Fi, con backoff exponencial hasta 60 s |
+| `task_net` | 0 | 3 | 8192 | Bombea ArduinoOTA + servidor HTTP cada 50 ms |
 | `task_dashboard` | 0 | 1 | 8192 | Poll de WLED → clasifica escena → empuja al marco |
+
+`task_net` va a prioridad **3** (la más alta de las tres) a propósito: durante
+una subida de firmware, es su `handle()` quien escribe la flash. Si se atrasa,
+la subida se cae. Y `task_dashboard` se pausa sola mientras
+`ota_in_progress()`, porque cada request al marco puede tardar 8 s y le
+robaría tiempo de red a la actualización.
 
 `loop()` está vacío. El estado compartido es un `RoomState` (POD) protegido por
 mutex: se copia bajo lock y se trabaja sobre la copia, para no sostener el
@@ -222,6 +229,26 @@ resolverlo:** configurar el color a mano desde la app de Divoom y leer
 ---
 
 ## 7. Desajustes pendientes (to-dos)
+
+### D0 — ArduinoOTA (espota) no sirve desde WSL2
+- [x] ~~Diagnosticado~~ el 2026-12-19: la autenticación pasa
+      (`Authenticating...OK`) y luego muere en `No response from device`.
+      Causa: espota le pide al ESP32 que abra una conexión **hacia el host**,
+      y el Firewall de Windows la bloquea (activo en Domain/Private/Public,
+      sin regla para python).
+- [x] ~~Resuelto~~ con `POST /update` en `status_server.cpp`, que invierte la
+      dirección. Verificado: 1,030,332 bytes en 13.5 s, `401` sin
+      credenciales, y el timestamp del firmware cambió de 22:23:24 a 22:25:23
+      tras una compilación limpia.
+- [ ] El entorno `[env:ota]` se dejó en `platformio.ini` por si algún día se
+      sube desde Windows o Linux nativo. **No funciona desde WSL** — no
+      perder tiempo depurándolo ahí otra vez.
+
+### Nota de tooling: `touch` no fuerza recompilación
+SCons decide por **hash de contenido**, no por mtime. `touch src/*.cpp` no
+recompila nada (se nota: el build tarda ~1.6 s). Para forzar un binario nuevo
+—por ejemplo para verificar que una subida OTA de verdad reemplazó el
+firmware— hay que usar `pio run -t clean` primero.
 
 ### D1 — Las dos IPs son dinámicas
 - [ ] `WLED_HOST` y `FRAME_HOST` son DHCP sin reserva en el router. El firmware

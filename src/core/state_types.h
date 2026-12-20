@@ -26,6 +26,14 @@ struct RoomState {
     // --- derivado ---
     Scene scene;
 
+    // --- marco ---
+    // Viven aqui para que el servidor de estado pueda publicarlos sin
+    // hablarle al marco por su cuenta.
+    bool frame_reachable;
+    bool override_active;      // una persona tomo el control desde la app
+    uint32_t override_left_s;  // segundos que faltan para retomar
+    int32_t frame_clock_id;    // -1 = desconocido
+
     // --- salud ---
     int32_t wifi_rssi;
     uint32_t uptime_s;
@@ -36,6 +44,7 @@ struct RoomState {
 inline RoomState room_state_init() {
     RoomState s = {};
     s.scene = Scene::UNKNOWN;
+    s.frame_clock_id = -1;
     return s;
 }
 

@@ -147,6 +147,48 @@ que caben cientos.
 `SCENE_ASSETS_READY` en `config.h` está en `0` mientras no existan los JPG, para
 que el marco no se quede en negro por una ruta inválida.
 
+## Observarla y actualizarla sin cable
+
+Después del primer flasheo por USB, el cable deja de hacer falta.
+
+**Estado** — un GET a `/` devuelve todo lo que sabe la placa:
+
+```sh
+curl -s http://192.168.0.44/ | jq
+```
+```json
+{
+  "firmware": "Dec 19 2026 22:25:23", "hostname": "room-dashboard",
+  "ip": "192.168.0.44", "uptime_s": 22, "wifi_rssi": -59, "free_heap": 208852,
+  "wled":  { "host": "192.168.0.248", "segment": 1, "reachable": true,
+             "failures": 0, "lights_on": false, "brightness": 255,
+             "color": [160, 33, 239] },
+  "frame": { "host": "192.168.0.148", "reachable": true, "clock_id": 92,
+             "override_active": false, "override_left_s": 0 },
+  "scene": "OFF"
+}
+```
+
+**Firmware nuevo** — POST del binario a `/update`, con autenticación básica:
+
+```sh
+pio run
+curl -u ota:$OTA_PASSWORD -F "firmware=@.pio/build/esp32dev/firmware.bin" \
+     http://192.168.0.44/update
+# {"ok":true,"reiniciando":true}
+```
+
+Tarda ~15–20 s y la placa reinicia sola. Sin credenciales devuelve `401`.
+
+> **¿Por qué POST y no `pio run -e ota -t upload`?** El entorno `ota`
+> (ArduinoOTA/espota) existe y la autenticación pasa, pero **falla desde
+> WSL2**: el protocolo le pide al ESP32 que se conecte *de vuelta* al host, y
+> esa conexión entrante choca con el Firewall de Windows (verificado: activo
+> en los tres perfiles, sin regla para python → `Authenticating...OK` seguido
+> de `No response from device`). El POST invierte la dirección —el ESP32 es el
+> servidor— así que funciona desde WSL, desde Windows y hasta desde el
+> celular. El entorno `ota` se dejó para máquinas que no sean WSL.
+
 ## Instalación
 
 > **Leer el serial en WSL es frágil.** El enlace usbip se degrada bajo carga

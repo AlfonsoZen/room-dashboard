@@ -1,0 +1,171 @@
+#include "net/status_server.h"
+
+#include <ArduinoJson.h>
+#include <Update.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include <esp_log.h>
+
+#include "core/config.h"
+#include "net/ota.h"
+
+namespace {
+
+const char *TAG = "status";
+WebServer g_server(STATUS_PORT);
+RoomState (*g_provider)() = nullptr;
+
+const char *scene_name(Scene s) {
+    switch (s) {
+        case Scene::OFF:   return "OFF";
+        case Scene::WARM:  return "WARM";
+        case Scene::COOL:  return "COOL";
+        case Scene::RED:   return "RED";
+        case Scene::FOCUS: return "FOCUS";
+        default:           return "UNKNOWN";
+    }
+}
+
+void handle_root() {
+    if (g_provider == nullptr) {
+        g_server.send(503, "application/json", "{\"error\":\"sin proveedor de estado\"}");
+        return;
+    }
+
+    const RoomState s = g_provider();
+
+    JsonDocument doc;
+    doc["firmware"] = __DATE__ " " __TIME__;
+    doc["hostname"] = NET_HOSTNAME;
+    doc["ip"] = WiFi.localIP().toString();
+    doc["uptime_s"] = s.uptime_s;
+    doc["wifi_rssi"] = s.wifi_rssi;
+    doc["free_heap"] = s.free_heap;
+
+    JsonObject wled = doc["wled"].to<JsonObject>();
+    wled["host"] = WLED_HOST;
+    wled["segment"] = WLED_MAIN_SEGMENT;
+    wled["reachable"] = s.wled_reachable;
+    wled["failures"] = s.wled_failures;
+    wled["lights_on"] = s.lights_on;
+    wled["brightness"] = s.brightness;
+    JsonArray col = wled["color"].to<JsonArray>();
+    col.add(s.r);
+    col.add(s.g);
+    col.add(s.b);
+
+    JsonObject frame = doc["frame"].to<JsonObject>();
+    frame["host"] = FRAME_HOST;
+    frame["reachable"] = s.frame_reachable;
+    frame["clock_id"] = s.frame_clock_id;
+    frame["override_active"] = s.override_active;
+    frame["override_left_s"] = s.override_left_s;
+
+    doc["scene"] = scene_name(s.scene);
+
+    String out;
+    serializeJson(doc, out);
+    g_server.send(200, "application/json", out);
+}
+
+// ---------------------------------------------------------------------
+// Subida de firmware por HTTP POST
+// ---------------------------------------------------------------------
+// ArduinoOTA (espota) NO funciona desde WSL2: el protocolo le pide al ESP32
+// que se conecte de vuelta al host, y esa conexion entrante choca con el
+// Firewall de Windows (verificado el 2026-12-19: "Authenticating...OK"
+// seguido de "No response from device", con el firewall activo en los tres
+// perfiles y sin regla para python).
+//
+// Esta ruta invierte la direccion: el ESP32 es el servidor y recibe el
+// binario. No hay conexion entrante al host, asi que funciona desde WSL,
+// desde Windows y hasta desde el celular:
+//
+//     curl -u ota:$OTA_PASSWORD -F "firmware=@.pio/build/esp32dev/firmware.bin" \
+//          http://192.168.0.44/update
+
+bool g_upload_authorized = false;
+
+void handle_update_result() {
+    if (!g_upload_authorized) {
+        g_server.send(401, "application/json", "{\"error\":\"no autorizado\"}");
+        return;
+    }
+
+    const bool failed = Update.hasError();
+    g_server.sendHeader("Connection", "close");
+    g_server.send(failed ? 500 : 200, "application/json",
+                  failed ? "{\"ok\":false}" : "{\"ok\":true,\"reiniciando\":true}");
+
+    if (!failed) {
+        ESP_LOGW(TAG, "firmware nuevo escrito, reiniciando");
+        delay(400);
+        ESP.restart();
+    } else {
+        ota_set_in_progress(false);
+    }
+}
+
+void handle_update_upload() {
+    HTTPUpload &up = g_server.upload();
+
+    switch (up.status) {
+        case UPLOAD_FILE_START:
+            // La autenticacion se verifica aqui y no solo en el handler de
+            // resultado: para cuando ese corre, el binario ya se escribio.
+            g_upload_authorized = g_server.authenticate("ota", OTA_PASSWORD);
+            if (!g_upload_authorized) {
+                ESP_LOGW(TAG, "subida rechazada: credenciales invalidas");
+                return;
+            }
+            ota_set_in_progress(true);
+            ESP_LOGW(TAG, "recibiendo firmware '%s'; el dashboard se pausa", up.filename.c_str());
+            if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+                ESP_LOGE(TAG, "Update.begin fallo");
+            }
+            break;
+
+        case UPLOAD_FILE_WRITE:
+            if (!g_upload_authorized) return;
+            if (Update.write(up.buf, up.currentSize) != up.currentSize) {
+                ESP_LOGE(TAG, "Update.write incompleto");
+            }
+            break;
+
+        case UPLOAD_FILE_END:
+            if (!g_upload_authorized) return;
+            if (Update.end(true)) {
+                ESP_LOGI(TAG, "%u bytes recibidos y verificados", (unsigned)up.totalSize);
+            } else {
+                ESP_LOGE(TAG, "Update.end fallo (error %u)", (unsigned)Update.getError());
+            }
+            break;
+
+        default:
+            // UPLOAD_FILE_ABORTED y cualquier estado futuro.
+            if (g_upload_authorized) {
+                Update.abort();
+                ota_set_in_progress(false);
+                ESP_LOGW(TAG, "subida abortada");
+            }
+            break;
+    }
+}
+
+} // namespace
+
+void status_server_begin(RoomState (*provider)()) {
+    g_provider = provider;
+    g_server.on("/", handle_root);
+    g_server.on("/update", HTTP_POST, handle_update_result, handle_update_upload);
+    g_server.onNotFound([]() {
+        g_server.send(404, "application/json", "{\"error\":\"solo existe /\"}");
+    });
+    g_server.begin();
+    ESP_LOGI(TAG, "servidor de estado en http://%s:%d/ (POST /update para firmware)",
+             WiFi.localIP().toString().c_str(), STATUS_PORT);
+}
+
+void status_server_handle() {
+    g_server.handleClient();
+}

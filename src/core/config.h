@@ -137,6 +137,26 @@
 #define NIGHT_END_HOUR 7
 
 // =====================================================================
+// Servicios de red propios de esta placa
+// =====================================================================
+
+// Nombre con el que se anuncia por mDNS. Permite subir firmware a
+// "room-dashboard.local" en vez de a una IP que el DHCP puede cambiar.
+// OJO: mDNS NO resuelve desde WSL2 (probado en ../cob-rgbw-led-strip, D1),
+// asi que para subir desde WSL hay que usar la IP de todos modos.
+#define NET_HOSTNAME "room-dashboard"
+
+// Servidor HTTP de estado. Existe porque leer el serial por usbip en WSL es
+// fragil: el enlace se degrada bajo carga (vhci_hcd: urb->status -104) y el
+// puerto devuelve basura constante a cualquier baud, lo que PARECE un boot
+// loop sin serlo. Un GET a / dice lo mismo y no depende del USB.
+#define STATUS_PORT 80
+
+// Cada cuanto se bombean ArduinoOTA y el servidor HTTP. Tiene que ser
+// agresivo: durante una subida OTA, handle() es quien escribe la flash.
+#define NET_PUMP_INTERVAL_MS 50
+
+// =====================================================================
 // Diagnostico
 // =====================================================================
 
