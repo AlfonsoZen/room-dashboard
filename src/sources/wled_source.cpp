@@ -78,9 +78,12 @@ const char *color_name(bool on, uint8_t r, uint8_t g, uint8_t b) {
     if (h < 160) return "verde";
     if (h < 195) return "cian";
     if (h < 250) return "azul";
-    if (h < 290) return "morado";
-    if (h < 330) return "magenta";
-    if (h < 345) return "rosa";
+    // El morado llega hasta 310 y no hasta 290: el color que el usuario
+    // llama "morado" y usa a diario es el #FF00FF del selector rapido de
+    // WLED, que cae en 300 grados. Con el corte en 290 salia "magenta", no
+    // habia arte para ese nombre, y el marco no dibujaba NADA.
+    if (h < 310) return "morado";
+    if (h < 340) return "magenta";
     return "rojo";
 }
 

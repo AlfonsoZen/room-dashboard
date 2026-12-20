@@ -71,6 +71,37 @@ void add_text(JsonArray list, int id, int y, int font_size, const char *color, c
 // Variante del pixel art para el color actual. nullptr = no hay arte para
 // ese color y no se dibuja nada (mejor un hueco que una imagen que miente
 // sobre el color del cuarto).
+// Indice estable de la variante. Define la POSICION del elemento Image
+// dentro del DispList, y eso es la clave de todo:
+//
+// El marco cachea las propiedades por (Type, posicion-en-DispList), y para
+// los Image ese cache incluye el Url Y el bitmap ya descargado. Cambiar el
+// Url no sirve de nada: el aparato ignora el nuevo y sigue pintando la
+// primera imagen que bajo. Tampoco sirvio alternar el largo de la lista
+// (que si refresca FontColor y geometria) ni meter un contador en la query
+// de la URL.
+//
+// La solucion es no pelearse con el cache sino alinearse con el: si cada
+// variante vive SIEMPRE en la misma posicion, el cache de esa posicion es
+// correcto por construccion. La posicion 0 siempre sera roja, la 1 siempre
+// azul, y nunca hay nada que invalidar.
+//
+// El unico Exit que queda es el del arranque. Llamarlo en cada cambio de
+// color restauraba el dial anterior ~1.5s y se veia como si el marco
+// "regresara al modo celular".
+int art_index(const RoomState &st) {
+    if (!st.lights_on) return -1;
+    const char *c = color_name(st.lights_on, st.r, st.g, st.b);
+    if (strcmp(c, "rojo") == 0)    return 0;
+    if (strcmp(c, "azul") == 0)    return 1;
+    if (strcmp(c, "cian") == 0)    return 2;
+    if (strcmp(c, "morado") == 0)  return 3;
+    // Vecinos del morado: mas vale una variante cercana que un hueco.
+    if (strcmp(c, "magenta") == 0) return 3;
+    if (strcmp(c, "rosa") == 0)    return 3;
+    return -1;
+}
+
 const char *art_variant(const RoomState &st) {
     if (!st.lights_on) {
         return nullptr;
@@ -78,7 +109,7 @@ const char *art_variant(const RoomState &st) {
     const char *c = color_name(st.lights_on, st.r, st.g, st.b);
     // Solo existen estas cuatro por ahora. Agregar aqui al subir mas a
     // assets/ del repo.
-    if (strcmp(c, "cian") == 0)   return "cuarto-cian.jpg";
+    if (strcmp(c, "cian") == 0)   return "cuarto-cian.png";
     if (strcmp(c, "azul") == 0)   return "cuarto-azul.jpg";
     if (strcmp(c, "rojo") == 0)   return "cuarto-rojo.jpg";
     if (strcmp(c, "morado") == 0) return "cuarto-morado.jpg";
@@ -146,10 +177,28 @@ String layout_build(const RoomState &state) {
 
     // Pixel art del cuarto, en el hueco entre Luces y los logs. Los Image
     // tienen su propio tope (10) y no compiten con los 6 de Text.
-    const char *variant = art_variant(state);
-    if (variant != nullptr) {
-        char url[160];
-        snprintf(url, sizeof(url), "%s/%s", ART_BASE, variant);
+    const int idx = art_index(state);
+    if (idx >= 0) {
+        // Rellenos invisibles para empujar el Image hasta SU posicion. Son
+        // elementos nativos de 1x1 fuera de pantalla; no cuentan contra el
+        // tope de 6 Text.
+        for (int k = 0; k < idx; k++) {
+            JsonObject f = list.add<JsonObject>();
+            f["ID"] = 40 + k;
+            f["Type"] = "Year";
+            f["StartX"] = 0;
+            f["StartY"] = FRAME_CANVAS_H + 200;
+            f["Width"] = 1;
+            f["Height"] = 1;
+            f["Align"] = 0;
+            f["FontSize"] = 8;
+            f["FontID"] = FRAME_FONT_ID;
+            f["FontColor"] = COLOR_BG;
+            f["BgColor"] = COLOR_BG;
+        }
+
+        char url[200];
+        snprintf(url, sizeof(url), "%s/%s", ART_BASE, art_variant(state));
 
         JsonObject o = list.add<JsonObject>();
         o["ID"] = 30;
