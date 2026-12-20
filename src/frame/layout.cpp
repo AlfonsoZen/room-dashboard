@@ -203,33 +203,21 @@ String layout_build(const RoomState &state) {
     // tienen su propio tope (10) y no compiten con los 6 de Text.
     const int idx = art_index(state);
     if (idx >= 0) {
-        // El cache del marco NO indexa por posicion absoluta en el
-        // DispList, sino por el indice entre elementos del MISMO tipo.
-        // Como solo habia un Image, siempre era el "Image #0" y el aparato
-        // devolvia eternamente el primer bitmap que bajo -- por eso el azul
-        // mostraba el arte cian. Los rellenos de tipo Year no servian para
-        // esto.
-        //
-        // Ahora cada variante cae en SU indice de Image: rojo en el 0, azul
-        // en el 1, cian en el 2, morado en el 3, dia en el 4, noche en el
-        // 5. Los de antes son placeholders de 1x1 fuera de pantalla que
-        // pesan 70 bytes. Asi el cache de cada indice es correcto por
-        // construccion y no hay nada que invalidar: ni Exit (que mandaba al
-        // modo celular 1.5s) ni contadores en la URL.
+        // Rellenos invisibles para empujar el Image hasta SU posicion. Son
+        // elementos nativos de 1x1 fuera de pantalla; no cuentan contra el
+        // tope de 6 Text.
         for (int k = 0; k < idx; k++) {
             JsonObject f = list.add<JsonObject>();
             f["ID"] = 40 + k;
-            f["Type"] = "Image";
+            f["Type"] = "Year";
             f["StartX"] = 0;
             f["StartY"] = FRAME_CANVAS_H + 200;
             f["Width"] = 1;
             f["Height"] = 1;
             f["Align"] = 0;
-            f["Url"] = ART_BASE "/px.png";
-            f["ImgLocalFlag"] = 0;
-            f["FontSize"] = 12;
+            f["FontSize"] = 8;
             f["FontID"] = FRAME_FONT_ID;
-            f["FontColor"] = "#000000";
+            f["FontColor"] = COLOR_BG;
             f["BgColor"] = COLOR_BG;
         }
 

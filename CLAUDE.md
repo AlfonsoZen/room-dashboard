@@ -243,11 +243,18 @@ error del marco las deja bien en pantalla.
 siempre es el "Image #0" y el aparato devuelve eternamente el primer bitmap
 que bajo, ignorando cualquier `Url` nuevo.
 
-Por eso cada variante de arte cae en **su** indice de `Image` (rojo 0, azul
-1, cian 2, morado 3, dia 4, noche 5), precedida de placeholders de 1x1
-fuera de pantalla. Asi el cache de cada indice es correcto por construccion.
+**Estado: SIN RESOLVER.** Se intento dar a cada variante su propio indice de
+`Image` (rojo 0, azul 1, ... precedidos de placeholders de 1x1 fuera de
+pantalla). Arreglaba el cruce azul/cian, pero introdujo algo peor: **a veces
+no se dibujaba ninguna imagen**. Se revirtio el 2026-12-20 por decision del
+usuario, sin depurarlo.
+
+El sintoma vigente es que un color puede mostrar el arte de otro. Es molesto
+pero estable, y se prefiere a que la imagen desaparezca.
 
 Lo que **NO** funciona, ya probado:
+- placeholders de `Image` de 1x1 para correr el indice: arregla el cruce
+  pero la imagen desaparece de forma intermitente (revertido)
 - contador en la query de la URL (`?v=12`): el marco ni vuelve a pedirla
 - alternar el largo del `DispList`: refresca `FontColor` y geometria, pero
   no el bitmap de los `Image`
