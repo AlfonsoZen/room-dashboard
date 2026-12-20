@@ -114,6 +114,20 @@ curl -X GET -H 'Content-Type: application/json' \
 | `Channel/GetAmbientLight` | alta | lee los 26 LEDs (color, brillo, EQ, efecto) |
 | `Channel/SetAmbientLight` | alta | **tiñe los 26 LEDs** — verificado por lectura de vuelta |
 
+#### `SelectEffect` decide si se enciende toda la barra
+
+Verificado visualmente alternando **solo** ese campo, con color, brillo,
+`EqOnOff` y `ColorCycle` idénticos:
+
+| Valor | Resultado |
+|---|---|
+| `0` | enciende **solo el principio** de la barra, quieto |
+| `1` | enciende **toda la barra**, animado |
+
+No era el brillo: con `Brightness: 100` y efecto `0` la barra seguía parcial
+(confirmado leyendo de vuelta `bri=100, fx=0`). El firmware usa `1`
+(`AMBIENT_EFFECT` en `config.h`). Los efectos 2–11 quedan sin explorar.
+
 ### Cómo se encontró el comando de los LEDs
 
 `Channel/SetRGBInfo` —lo que documenta la comunidad para el Times **Gate**—

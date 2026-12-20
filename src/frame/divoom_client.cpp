@@ -93,7 +93,7 @@ bool set_ambient(const char *hex, uint8_t brightness, bool eq_on) {
     doc["Brightness"] = constrain(brightness, 0, 100);
     doc["EqOnOff"] = eq_on ? 1 : 0;
     doc["ColorCycle"] = 0;
-    doc["SelectEffect"] = 0;
+    doc["SelectEffect"] = AMBIENT_EFFECT;
 
     String out;
     serializeJson(doc, out);

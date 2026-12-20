@@ -147,6 +147,19 @@
 // lo que se ve como una falla en vez de como un reflejo.
 #define AMBIENT_MIN_BRIGHTNESS 15
 
+// Efecto de la barra de LEDs. VERIFICADO visualmente el 2026-12-19,
+// manteniendo todo lo demas identico y alternando solo este campo:
+//
+//   0 -> enciende SOLO el principio de la barra, quieto  <-- NO usar
+//   1 -> enciende TODA la barra, animado
+//
+// No fue el brillo: con Brightness 100 y efecto 0 la barra seguia parcial
+// (confirmado leyendo de vuelta: bri=100, fx=0, y aun asi parcial).
+//
+// Quedan sin explorar los efectos 2-11. Si algun dia molesta que el 1
+// anime, ahi habria que buscar uno que llene la barra y se quede quieto.
+#define AMBIENT_EFFECT 1
+
 // Cambio minimo por canal para volver a mandar el color. Evita gastarle
 // requests al marco (que responde lento) por variaciones imperceptibles.
 #define AMBIENT_COLOR_DEADBAND 6
