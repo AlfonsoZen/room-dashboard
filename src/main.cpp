@@ -135,6 +135,11 @@ void task_dashboard(void *pv) {
     // Ultimo color empujado a los LEDs del marco. -1 = todavia ninguno.
     uint32_t last_greeting_ms = 0;
 
+    // Color con el que se instalo el layout vigente.
+    int16_t last_layout_r = -1, last_layout_g = -1, last_layout_b = -1;
+    uint8_t last_layout_bri = 0;
+    bool last_layout_on = false;
+
     int16_t last_amb_r = -1, last_amb_g = -1, last_amb_b = -1;
     bool last_amb_on = false;
 
@@ -225,13 +230,30 @@ void task_dashboard(void *pv) {
             RD_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
         }
 
-        const bool scene_is_new = (local.scene != last_scene);
+        // El cuadro de color y el tinte de la linea de Luces viven en
+        // FontColor, que NO es parcheable: hay que reinstalar el layout.
+        // Se usa el mismo deadband que los LEDs para no reinstalar por
+        // variaciones imperceptibles.
+        const bool color_is_new =
+            (last_layout_r < 0) ||
+            (local.lights_on != last_layout_on) ||
+            (local.brightness != last_layout_bri) ||
+            (abs((int)local.r - last_layout_r) >= AMBIENT_COLOR_DEADBAND) ||
+            (abs((int)local.g - last_layout_g) >= AMBIENT_COLOR_DEADBAND) ||
+            (abs((int)local.b - last_layout_b) >= AMBIENT_COLOR_DEADBAND);
+
+        const bool scene_is_new = (local.scene != last_scene) || color_is_new;
         const bool cooldown_ok = (now - last_scene_change_ms) >= SCENE_CHANGE_COOLDOWN_MS;
         const bool needs_refresh = (now - last_full_refresh_ms) >= FRAME_FULL_REFRESH_MS;
 
         if (!layout_installed || needs_refresh || (scene_is_new && cooldown_ok)) {
             if (frame_install_layout(local)) {
                 layout_installed = true;
+                last_layout_r = local.r;
+                last_layout_g = local.g;
+                last_layout_b = local.b;
+                last_layout_bri = local.brightness;
+                last_layout_on = local.lights_on;
                 last_scene = local.scene;
                 last_scene_change_ms = now;
                 last_full_refresh_ms = now;

@@ -21,8 +21,19 @@ enum TextSlot : int {
     SLOT_POMO     = 12,   // Pomodoro: VACIO salvo que haya uno activo
     SLOT_LOG0     = 13,   // cola de logs, el mas reciente
     SLOT_LOG1     = 14,
-    SLOT_LOG2     = 15,   // el mas viejo de los tres
+    SLOT_LOG2     = 15,
+    SLOT_LOG3     = 17,   // el mas viejo
+    SLOT_SWATCH   = 16,   // cuadro con el color real del cuarto
 };
+
+// VERIFICADO el 2026-12-20: el tope de 6 elementos Text que documenta la
+// comunidad (github.com/dragonpaw/divoom) NO aplica a este firmware. Se
+// instalaron 8 y el septimo se dibujo sin problema. Por eso el cuadro de
+// color es un Text aparte y no hubo que sacrificar un slot.
+//
+// Lo que SI pasa: el texto se envuelve al Width y se RECORTA al Height. Un
+// mensaje largo en un elemento de una linea de alto sale cortado, con la
+// segunda linea asomando recortada por abajo.
 
 // Historia de los slots:
 //

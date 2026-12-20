@@ -53,7 +53,7 @@ son features nuevas, no rediseno.
   tiene Wi-Fi es casi nada.
 - ✅ **Flasheado y corriendo** (2026-12-19). Log real de arranque:
   ```
-  [ 128] conectando a IZZI-ED34
+  [ 128] conectando a <tu-ssid>
   [ 397] Wi-Fi ok, IP: 192.168.0.44
   [ 608] marco responde en 192.168.0.148:9000
   [ 858] instalando layout (1455 bytes)

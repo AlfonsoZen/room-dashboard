@@ -40,6 +40,59 @@ Scene scene_from_rgb(bool on, uint8_t r, uint8_t g, uint8_t b) {
     return Scene::WARM;
 }
 
+const char *color_name(bool on, uint8_t r, uint8_t g, uint8_t b) {
+    if (!on) {
+        return "apagadas";
+    }
+
+    const uint8_t mx = max(r, max(g, b));
+    const uint8_t mn = min(r, min(g, b));
+    const int delta = (int)mx - (int)mn;
+
+    if (mx < 16) {
+        return "negro";
+    }
+    // Saturacion baja = sin matiz dominante. Separar blanco de gris por
+    // valor evita llamarle "blanco" a un gris medio.
+    if (delta * 255 < mx * 30) {
+        return (mx > 190) ? "blanco" : "gris";
+    }
+
+    // Matiz en grados, sin punto flotante: 60 grados por sector.
+    int h;
+    if (mx == r) {
+        h = 60 * ((int)g - (int)b) / delta;
+    } else if (mx == g) {
+        h = 120 + 60 * ((int)b - (int)r) / delta;
+    } else {
+        h = 240 + 60 * ((int)r - (int)g) / delta;
+    }
+    if (h < 0) {
+        h += 360;
+    }
+
+    if (h < 12)  return "rojo";
+    if (h < 38)  return "naranja";
+    if (h < 50)  return "ambar";
+    if (h < 70)  return "amarillo";
+    if (h < 160) return "verde";
+    if (h < 195) return "cian";
+    if (h < 250) return "azul";
+    if (h < 290) return "morado";
+    if (h < 330) return "magenta";
+    if (h < 345) return "rosa";
+    return "rojo";
+}
+
+void color_hex_scaled(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness, char *out) {
+    // Piso de 24: con el brillo muy bajo el cuadro se volveria negro y se
+    // leeria como "apagado" en vez de "encendido tenue".
+    const uint16_t bri = (brightness < 24) ? 24 : brightness;
+    snprintf(out, 8, "#%02X%02X%02X",
+             (unsigned)((r * bri) / 255), (unsigned)((g * bri) / 255),
+             (unsigned)((b * bri) / 255));
+}
+
 bool wled_poll(RoomState *state) {
     String body;
     if (!http_json(WLED_HOST, WLED_PORT, WLED_STATE_PATH, "GET", String(), &body)) {

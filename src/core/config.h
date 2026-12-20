@@ -158,7 +158,25 @@
 // Separacion vertical entre renglones de log. Tiene que ser mayor que
 // LOG_FONT_SIZE + 12 (la altura del elemento) o se enciman.
 #define LOG_LINE_SPACING 40
-#define LOG_FIRST_Y 1045
+#define LOG_FIRST_Y 1005
+
+// --- Cuadro de color del cuarto ---
+//
+// Caracteres de bloque VERIFICADOS en el marco el 2026-12-20: U+2588 (lleno)
+// y U+2586 se dibujan bien; U+25A0 y U+25CF salen como "XX". Tambien sirven
+// "#" y "*".
+//
+// Va en un elemento Text aparte y no dentro de la linea de Luces porque un
+// Text tiene un solo FontColor: asi la etiqueta se queda legible en blanco y
+// el cuadro lleva el color real, escalado por el brillo.
+// U+2586 (bloque bajo): mas bajito que U+2588, que se veia grande.
+#define SWATCH_BLOCKS "\u2586\u2586"
+#define SWATCH_X 580
+#define SWATCH_SIZE 34
+
+// Gris de "apagadas". No negro: el negro sobre fondo negro desaparece y no
+// comunica "apagado", comunica "roto".
+#define COLOR_OFF "#5a5a5a"
 
 // Paleta (gruvbox dark, combina con las tiras en calido).
 #define COLOR_FG   "#ebdbb2"

@@ -56,6 +56,20 @@ void handle_root() {
     col.add(s.r);
     col.add(s.g);
     col.add(s.b);
+    // El nombre que de verdad se pinta en el marco. `scene` de mas abajo es
+    // la clasificacion de 5 cubos, que solo sirve para elegir la imagen de
+    // fondo pre-horneada.
+    wled["color_name"] = color_name(s.lights_on, s.r, s.g, s.b);
+    // Mismo criterio que layout.cpp: apagadas -> gris, no el color escalado
+    // a casi negro. Si aqui se calculara distinto, el endpoint mentiria
+    // sobre lo que hay en la pantalla.
+    char hex[8];
+    if (s.lights_on) {
+        color_hex_scaled(s.r, s.g, s.b, s.brightness, hex);
+    } else {
+        snprintf(hex, sizeof(hex), "%s", COLOR_OFF);
+    }
+    wled["swatch_hex"] = hex;
     wled["preset_id"] = s.preset_id;
     const char *pname = wled_preset_name(s.preset_id);
     wled["preset_name"] = pname ? pname : "";

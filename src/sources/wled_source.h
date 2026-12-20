@@ -12,9 +12,23 @@
 // paquete.
 bool wled_poll(RoomState *state);
 
-// Clasifica un RGB en una de las escenas. Expuesta aparte porque es logica
-// pura y es lo primero que vas a querer ajustar al ver el resultado real.
+// Clasifica un RGB en una de las escenas. La escena NO es para mostrarse:
+// existe para elegir la imagen de fondo pre-horneada, que es un conjunto
+// chico y discreto. Para texto usar color_name().
 Scene scene_from_rgb(bool on, uint8_t r, uint8_t g, uint8_t b);
+
+// Nombre legible del color, via HSV.
+//
+// Reemplaza al uso que se le daba a scene_from_rgb() para la etiqueta de
+// pantalla. Esa comparaba canales a lo bruto ("es azul si b >= r"), asi que
+// azul, morado y magenta salian TODOS como "Frio" -- bug reportado por el
+// usuario el 2026-12-19 probando desde la UI de WLED.
+const char *color_name(bool on, uint8_t r, uint8_t g, uint8_t b);
+
+// Escala un RGB por el brillo de WLED (0-255) y lo escribe como "#rrggbb".
+// Sirve para que el cuadro de color del marco refleje tambien la
+// intensidad, no solo el matiz. `out` necesita 8 bytes.
+void color_hex_scaled(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness, char *out);
 
 // Descarga /presets.json y cachea los nombres. Llamar una vez al arrancar:
 // los presets casi nunca cambian y el payload es grande comparado con

@@ -18,7 +18,7 @@
 //     y reenvian a ESP_LOGx para que el serial se vea igual que siempre.
 
 // Cuantos renglones se conservan y se pintan.
-#define LOG_TAIL_LINES 3
+#define LOG_TAIL_LINES 4
 
 // Largo util por renglon. A FontSize 22 sobre 720 px caben ~46 caracteres;
 // mas alla se corta en pantalla, asi que se trunca aqui.
