@@ -132,9 +132,18 @@
 #define FRAME_MAX_IMAGE_SLOTS 10
 #define FRAME_MAX_NETDATA_SLOTS 6
 
-// ID de fuente. 52 es la que usa la comunidad por defecto; hay mas
-// disponibles via Channel/GetFontList (sin verificar en este aparato).
+// Fuente base. 52 = "OPPO Sans-Blod". Se usa para los elementos sin
+// personalidad propia (rellenos, campos de fuente de los Image).
 #define FRAME_FONT_ID 52
+
+// Fuente de la hora y el saludo. 414 = "Orbitron-Black", geometrica y
+// sci-fi. ELEGIDA el 2026-12-20 probando seis candidatas en el aparato con
+// el layout completo y el pixel art puesto: Zpix, Silkscreen, Orbitron,
+// Bebas Neue, DS-Digital y ProggyClean.
+//
+// La lista completa de ~200 fuentes sale de Device/GetLocalFontList (OJO:
+// Channel/GetFontList y Device/GetFontList NO existen en el Frame).
+#define UI_FONT_ID 414
 
 // --- Cola de logs: estilo "matrix" con decaimiento de fosforo ---
 //

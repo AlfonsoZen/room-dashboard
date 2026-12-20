@@ -1,6 +1,7 @@
 #include "frame/greetings.h"
 
 #include <esp_random.h>
+#include <string.h>
 
 namespace {
 
@@ -44,7 +45,23 @@ constexpr size_t kCount = sizeof(kGreetings) / sizeof(kGreetings[0]);
 
 size_t g_index = 0;
 
+// Saludo escrito a mano. Mientras no este vacio, gana sobre el aleatorio.
+char g_custom[48] = {0};
+
 } // namespace
+
+void greeting_set_custom(const char *text) {
+    if (text == nullptr || text[0] == '\0') {
+        g_custom[0] = '\0';
+        return;
+    }
+    strncpy(g_custom, text, sizeof(g_custom) - 1);
+    g_custom[sizeof(g_custom) - 1] = '\0';
+}
+
+bool greeting_is_custom() {
+    return g_custom[0] != '\0';
+}
 
 void greeting_init() {
     g_index = esp_random() % kCount;
@@ -64,5 +81,5 @@ const char *greeting_pick() {
 }
 
 const char *greeting_current() {
-    return kGreetings[g_index];
+    return greeting_is_custom() ? g_custom : kGreetings[g_index];
 }

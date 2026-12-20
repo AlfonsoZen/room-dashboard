@@ -95,6 +95,37 @@ void handle_root() {
 }
 
 // ---------------------------------------------------------------------
+// Cambiar el saludo sin esperar la rotacion
+// ---------------------------------------------------------------------
+// Acepta GET ademas de POST a proposito: la gracia es poder tocarlo desde
+// el navegador del celular con un toque. Es un aparato de LAN sin enlaces
+// hacia el, asi que el riesgo clasico de "GET con efectos" no aplica.
+//
+//   http://<ip>/greeting              -> uno aleatorio distinto al actual
+//   http://<ip>/greeting?text=Hola    -> uno escrito a mano, que se queda
+//   http://<ip>/greeting?text=        -> reanuda la rotacion automatica
+
+void handle_greeting() {
+    if (g_server.hasArg("text")) {
+        const String t = g_server.arg("text");
+        greeting_set_custom(t.c_str());
+        RD_LOGI(TAG, "saludo fijo: \"%s\"", greeting_current());
+    } else {
+        // Quita cualquier saludo fijo y elige otro del pool.
+        greeting_set_custom(nullptr);
+        greeting_pick();
+        RD_LOGI(TAG, "saludo -> \"%s\"", greeting_current());
+    }
+
+    JsonDocument doc;
+    doc["greeting"] = greeting_current();
+    doc["custom"] = greeting_is_custom();
+    String out;
+    serializeJson(doc, out);
+    g_server.send(200, "application/json", out);
+}
+
+// ---------------------------------------------------------------------
 // Subida de firmware por HTTP POST
 // ---------------------------------------------------------------------
 // ArduinoOTA (espota) NO funciona desde WSL2: el protocolo le pide al ESP32
@@ -184,8 +215,11 @@ void status_server_begin(RoomState (*provider)()) {
     g_provider = provider;
     g_server.on("/", handle_root);
     g_server.on("/update", HTTP_POST, handle_update_result, handle_update_upload);
+    g_server.on("/greeting", HTTP_GET, handle_greeting);
+    g_server.on("/greeting", HTTP_POST, handle_greeting);
     g_server.onNotFound([]() {
-        g_server.send(404, "application/json", "{\"error\":\"solo existe /\"}");
+        g_server.send(404, "application/json",
+                      "{\"error\":\"existen / , /greeting y POST /update\"}");
     });
     g_server.begin();
     RD_LOGI(TAG, "estado en http://%s:%d/ (+ POST /update)",

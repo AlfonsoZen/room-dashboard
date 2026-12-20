@@ -238,7 +238,10 @@ void task_dashboard(void *pv) {
         // texto del final del ciclo ya lo lleva.
         if ((now - last_greeting_ms) >= GREETING_ROTATE_MS) {
             last_greeting_ms = now;
-            RD_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
+            // Un saludo puesto a mano desde /greeting?text=... no se pisa.
+            if (!greeting_is_custom()) {
+                RD_LOGI(TAG, "saludo -> \"%s\"", greeting_pick());
+            }
         }
 
         // El cuadro de color y el tinte de la linea de Luces viven en

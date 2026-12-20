@@ -16,3 +16,11 @@ const char *greeting_current();
 
 // Elige el primero. Llamar una vez en el arranque.
 void greeting_init();
+
+// Fija un saludo escrito a mano y PAUSA la rotacion automatica, para que
+// no se lo lleve el siguiente ciclo de 10 minutos. Pasar nullptr o cadena
+// vacia reanuda la rotacion.
+void greeting_set_custom(const char *text);
+
+// true si hay un saludo fijo puesto. La rotacion automatica lo respeta.
+bool greeting_is_custom();
