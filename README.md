@@ -353,18 +353,12 @@ src/
 
 ## Ideas abiertas
 
-Nada de esto está decidido — se irá descartando o adoptando con el tiempo. Ver
-la lista completa y el razonamiento en [`CLAUDE.md`](CLAUDE.md).
+El banco completo vive en **[`IDEAS.md`](IDEAS.md)**: habilitadores, ideas por
+rol (dev / estudiante / deportista), capacidades del aparato que descubrimos y
+no usamos, variantes de diseño descartadas pero retomables, y el principio de
+diseño a respetar.
 
-**Dev:** semáforo de CI en los LEDs · estado de sesiones de agente · cola de
-PRs · salud de la flota de ESP32.
-**Estudiante:** siguiente clase + cuenta regresiva · flashcards pre-horneadas
-(repetición espaciada pasiva) · deadlines · modo estudio ligado al Pomodoro.
-**Deportista:** racha de días entrenados · recuperación del wearable en los
-LEDs · plan del día · clima para correr (widget nativo) · temporizador de
-descanso con la perilla *(si resulta legible por API — sin verificar)*.
-**Transversal:** modo según presencia · briefing de mañana · fotos y contador
-de aniversario.
+Nada de ahí está decidido.
 
 ## Referencias
 

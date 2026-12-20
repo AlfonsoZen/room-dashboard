@@ -16,6 +16,27 @@ la PC, así que con la PC apagada no hay dashboard.
 
 ---
 
+## 0. v1 — la base aprobada
+
+**El 2026-12-19 el usuario aprobo el estado actual como version 1**: *"ahorita
+esta excelente"*, *"como base, me encanta"*. Esta etiquetado como `v1.0` en
+git.
+
+Lo que v1 hace:
+
+- Espeja el color del segmento central de WLED en los 26 LEDs del marco.
+- Saludo aleatorio (28 variantes) rotando cada 10 min.
+- Linea de Luces: apagadas / nombre del preset de Alexa / escena + brillo.
+- Linea de Pomodoro, visible solo cuando hay sesion activa.
+- Cola de 3 logs estilo terminal (verde fosforo con decaimiento, ProggyClean)
+  que mezcla los eventos de esta placa con los de 192.168.0.133.
+- Cede el control del marco 30 min si alguien cambia el dial desde la app.
+- Endpoint HTTP de estado y actualizacion de firmware por Wi-Fi.
+
+**De aqui en adelante se construye ENCIMA de esta base.** Antes de cambiar
+algo de lo de arriba, confirmar: al usuario le gusta como esta. Lo que venga
+son features nuevas, no rediseno.
+
 ## 1. Estado real, hoy
 
 - ✅ **Compila limpio.** `pio run` → SUCCESS. Arduino core 2.0.17,
@@ -340,81 +361,16 @@ firmware— hay que usar `pio run -t clean` primero.
 
 ---
 
-## 8. Ideas abiertas (nada decidido)
+## 8. Ideas abiertas
 
-Lista viva. Se irán adoptando o descartando con el tiempo; **no implementar
-ninguna sin pedirlo explícitamente.** Lo único seguro son los dos ESP32 que ya
-existen.
+Se mudaron a **[`IDEAS.md`](IDEAS.md)** para que este documento se quede con
+lo verificado y aquel con lo especulativo. Ahi vive el banco completo:
+habilitadores (Worker publico, endpoints de los peers, pre-horneado),
+ideas por rol (dev / estudiante / deportista), las capacidades del aparato
+que descubrimos y no usamos, las variantes de diseno descartadas pero
+retomables, y el principio de diseno a respetar.
 
-### Lo que habilita casi todo lo demás
-
-- **I-0 · El shim público (Cloudflare Worker).** El límite real no es la
-  pantalla: es que `NetData` necesita una URL pública y solo extrae **un
-  escalar** por slot. Un Worker gratis recibe cualquier API del mundo y la
-  reduce a `{"v": "..."}`, que el marco jala con `RuleInfo: "s:v"`. Seis slots,
-  seis workers, y **nada tuyo tiene que estar encendido**. Complementa a esta
-  placa: ella lleva lo local, el Worker lleva lo de internet.
-- **I-1 · Que `wake-up-system` publique su estado.** Un endpoint HTTP en esa
-  placa (o un push hacia esta) desbloquea `SLOT_PC` y abre telemetría de la
-  flota. Es el prerequisito de varias ideas de abajo.
-- **I-2 · Pre-horneado a granel.** 64 GB de almacenamiento. Cualquier cosa
-  rasterizable de antemano cabe por cientos. `dragonpaw` metió ~300 JPGs
-  indexados de cocteles y ~121 de NASA para no tocar la red en tiempo de
-  display.
-
-### Dev
-
-- Semáforo de CI ambiental: un Worker reduce el último run de GitHub Actions a
-  pass/fail/running y los 26 LEDs se tiñen. No es un dashboard que lees, es una
-  pared que sabes de reojo.
-- Estado de sesiones de agente / builds largos. Ya existe precedente para el
-  Times Gate: [`MightY86/mightys-times-gate`](https://github.com/MightY86/mightys-times-gate).
-- Cola de revisión: PRs esperando, issues asignados. El punto no es el dato, es
-  no abrir GitHub.
-- **Salud de la flota.** RSSI, heap, uptime, reconexiones de cada ESP32. Es el
-  caso que paga el aparato solo: `../wake-up-system` lleva meses sin telemetría
-  visible.
-
-### Estudiante
-
-- Siguiente clase + cuenta regresiva, desde un iCal vía Worker.
-- **Flashcards pre-horneadas.** 300 tarjetas como JPGs, rotando cada pocos
-  minutos → repetición espaciada pasiva, sin sentarse a estudiar. Encaja
-  perfecto con lo que el aparato hace bien: imagen estática, cambio poco
-  frecuente, cero red.
-- Cuenta regresiva a exámenes y entregas.
-- Modo estudio ligado al Pomodoro existente: escena de concentración + LEDs
-  ámbar + reloj grande, y vuelta a normal en el descanso.
-
-### Deportista
-
-- Racha de días entrenados. El único widget de fitness que cambia conducta.
-- Recuperación/HRV del wearable → LEDs de verde a rojo. Te dice si hoy toca
-  fuerte antes de que lo decidas con ego.
-- Qué toca hoy, como texto plano.
-- Clima para correr: **los widgets `Weather` y `Temperature` son nativos y
-  autoactualizables** — cero código, cero Worker.
-- ❓ Temporizador de descanso con la **perilla rotatoria**. No encontré
-  documentación de que el knob sea legible por API. Tratar como experimento.
-
-### Transversal
-
-- Modo según presencia: PC encendida → modo trabajo; PC apagada después de las
-  11 → reloj tenue. Depende de I-1.
-- Briefing de mañana: escena que solo existe de 7 a 9 a.m. y luego se va sola.
-- Fotos y contador de aniversario. El aparato es literalmente un marco de
-  fotos y fue un regalo de la novia; la app lo hace sin código. Vale la pena
-  dejarlo en la rotación.
-
-### Principio de diseño a respetar
-
-El repo de `dragonpaw` rota **28 escenas cada 3 minutos**. Suena increíble y
-probablemente es un error: cuando todo rota, nada se lee. Lo que funciona es
-**una cosa glanceable y permanente** más **color como canal de alarma** en los
-LEDs. Guardar el rojo para lo que de verdad amerita voltear (CI roto, ESP32
-caída) y dejar el resto en texto quieto.
-
----
+**No implementar nada de ahi sin que lo pidan explicitamente.**
 
 ## 9. Referencias
 
