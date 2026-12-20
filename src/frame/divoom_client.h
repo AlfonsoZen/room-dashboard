@@ -15,10 +15,11 @@
 //            Device/ExitCustomControlMode
 //            (documentados en github.com/dragonpaw/divoom, docs/api.md)
 //
-//   BAJO   - Channel/SetRGBInfo
-//            Los parametros estan documentados para el Times Gate, NO para
-//            el Frame. Puede que el esquema coincida o puede que no. Es lo
-//            primero que hay que probar contra el aparato real.
+//   ALTO   - Channel/GetAmbientLight y Channel/SetAmbientLight
+//            Los 26 LEDs RGB. DESCUBIERTOS el 2026-12-19 probando el
+//            espacio de nombres a ciegas; Set verificado por lectura de
+//            vuelta. Channel/SetRGBInfo (lo que documenta la comunidad para
+//            el Times GATE) NO EXISTE en el Frame.
 
 // Lee Channel/GetClockInfo. Sirve de ping: confirma IP correcta y que el
 // puerto 9000 responde.
@@ -47,5 +48,18 @@ bool frame_patch_text(const RoomState &state);
 // para no dejarlo clavado en modo custom.
 bool frame_exit_custom();
 
-// --- SIN VERIFICAR --- Tine los 26 LEDs RGB del marco.
-bool frame_set_leds(uint8_t r, uint8_t g, uint8_t b);
+// Tine los 26 LEDs RGB del marco (la "ambient light").
+//
+// Campos reales del aparato, tal como los reporta Channel/GetAmbientLight:
+//   Color         "#rrggbb"
+//   Brightness    0-100
+//   EqOnOff       1 = los LEDs reaccionan al microfono; 0 = color fijo
+//   ColorCycle    1 = ciclo automatico de color
+//   SelectEffect  indice de efecto predefinido
+//
+// Se mandan los cinco siempre: omitir alguno deja el valor anterior, y eso
+// hace que el resultado dependa de lo ultimo que haya tocado la app.
+bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100);
+
+// Apaga los LEDs (brillo 0), para espejar las luces del cuarto apagadas.
+bool frame_ambient_off();

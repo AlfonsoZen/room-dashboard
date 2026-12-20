@@ -115,6 +115,10 @@ void task_dashboard(void *pv) {
     // Override manual: ver MANUAL_OVERRIDE_MS en config.h. expected_clock_id
     // arranca en -1 ("todavia no se cual es") para que la primera lectura
     // solo establezca la linea base y no se interprete como intervencion.
+    // Ultimo color empujado a los LEDs del marco. -1 = todavia ninguno.
+    int16_t last_amb_r = -1, last_amb_g = -1, last_amb_b = -1;
+    bool last_amb_on = false;
+
     int32_t expected_clock_id = -1;
     uint32_t last_clock_check_ms = 0;
     bool override_active = false;
@@ -210,6 +214,44 @@ void task_dashboard(void *pv) {
 
         // El parche de texto es barato (~200B): se manda en cada ciclo.
         frame_patch_text(local);
+
+        // --- Espejo de los LEDs ---------------------------------------
+        // Solo se manda cuando el color cambio de verdad: el marco es lento
+        // y no vale la pena gastarle un request por ruido imperceptible.
+        const bool amb_state_changed = (local.lights_on != last_amb_on);
+        const bool amb_color_changed =
+            (last_amb_r < 0) ||
+            (abs((int)local.r - last_amb_r) >= AMBIENT_COLOR_DEADBAND) ||
+            (abs((int)local.g - last_amb_g) >= AMBIENT_COLOR_DEADBAND) ||
+            (abs((int)local.b - last_amb_b) >= AMBIENT_COLOR_DEADBAND);
+
+        if (amb_state_changed || (local.lights_on && amb_color_changed)) {
+            bool ok;
+            if (local.lights_on) {
+                uint8_t pct = (uint8_t)((local.brightness * 100U) / 255U);
+                if (pct < AMBIENT_MIN_BRIGHTNESS) {
+                    pct = AMBIENT_MIN_BRIGHTNESS;
+                }
+                ok = frame_set_ambient_light(local.r, local.g, local.b, pct);
+                if (ok) {
+                    ESP_LOGI(TAG, "LEDs del marco -> #%02X%02X%02X al %u%%",
+                             local.r, local.g, local.b, (unsigned)pct);
+                }
+            } else {
+                ok = frame_ambient_off();
+                if (ok) {
+                    ESP_LOGI(TAG, "LEDs del marco -> apagados (luces del cuarto apagadas)");
+                }
+            }
+
+            if (ok) {
+                last_amb_r = local.r;
+                last_amb_g = local.g;
+                last_amb_b = local.b;
+                last_amb_on = local.lights_on;
+            }
+        }
+        // --------------------------------------------------------------
 
         vTaskDelay(pdMS_TO_TICKS(WLED_POLL_INTERVAL_MS));
     }

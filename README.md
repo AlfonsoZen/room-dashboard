@@ -111,7 +111,33 @@ curl -X GET -H 'Content-Type: application/json' \
 | `Device/UpdateDisplayItems` | alta | **parchear texto en vivo** |
 | `Device/ExitCustomControlMode` | alta | devolver el dial normal |
 | `Channel/SetClockSelectId` | alta | cambiar de dial (se usó para probar el override) |
-| `Channel/SetRGBInfo` | **baja** | los 26 LEDs — payload sin verificar |
+| `Channel/GetAmbientLight` | alta | lee los 26 LEDs (color, brillo, EQ, efecto) |
+| `Channel/SetAmbientLight` | alta | **tiñe los 26 LEDs** — verificado por lectura de vuelta |
+
+### Cómo se encontró el comando de los LEDs
+
+`Channel/SetRGBInfo` —lo que documenta la comunidad para el Times **Gate**—
+**no existe** en el Frame. El comando real es `Channel/SetAmbientLight`, y
+apareció explotando una diferencia en los errores del aparato:
+
+| Caso | Respuesta |
+|---|---|
+| Comando **desconocido** | `{"ReturnCode":1,"ReturnMessage":"Only accept JSON parameters"}` — sin eco del `Command` |
+| Comando **válido** | `{"Command":"...","DeviceId":...,"ReturnCode":0,...}` — con eco |
+| Comando **que actuó** | además `"ReturnMessage":"OK"` o campos de datos |
+
+Ese mensaje de error es engañoso: no habla de JSON malformado, es el
+"comando no existe". Un comando válido con campos basura funciona igual. Esa
+asimetría convierte al aparato en su propio oráculo, y barriendo el espacio
+de nombres salió:
+
+```json
+Channel/GetAmbientLight
+  → {"Brightness":100,"ColorCycle":0,"EqOnOff":1,"Color":"#4131d6","SelectEffect":0}
+```
+
+De ahí el setter fue directo. **Si necesitas descubrir más comandos, usa este
+método** — no adivines payloads contra un comando que quizá ni existe.
 
 ### Tres trampas que ya están documentadas en el código
 
@@ -236,10 +262,16 @@ src/
       (`Channel/GetAllConf` y `Device/GetDeviceTime` contestan "ok" con payload
       vacío), así que la respuesta del aparato NO es evidencia. Hay que mirar
       la pantalla.
-- [ ] **Verificar `Channel/SetRGBInfo`.** Es el comando que haría que el marco
-      se tiña del color de las tiras — la mejor parte de la idea. Los
-      parámetros que tengo son del Times *Gate*. Plan: configurar el color a
-      mano desde la app y leer `Channel/GetAllConf` para ver la forma real.
+- [x] ~~Verificar el comando de los LEDs.~~ Resuelto el 2026-12-19: era
+      `Channel/SetAmbientLight`, no `SetRGBInfo`. Sincronización exacta
+      verificada contra WLED (`255,20,20` → `#ff1414`, etc.), incluido el
+      brillo y el apagado.
+- [ ] **El firmware se queda con los LEDs.** Al tomarlos fuerza `EqOnOff: 0`,
+      así que pierdes la reactividad al micrófono que traía el marco. El
+      override del dial lo cubre (cambia de dial y deja de tocarlos 30 min),
+      pero si solo cambias el modo de luz desde la app, el firmware lo
+      sobrescribe al siguiente cambio de color. Se podría vigilar
+      `EqOnOff` igual que se vigila el `ClockId`.
 - [ ] **Reservar las IPs en el router.** `WLED_HOST` (.248), `FRAME_HOST`
       (.148) y la propia placa (.44) son DHCP sin reserva. El firmware se rompe
       solo cuando cambien.

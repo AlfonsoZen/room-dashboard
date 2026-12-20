@@ -146,6 +146,40 @@ Divoom **no publicó API oficial** para el Times Frame. Fuente principal:
 `Device/EnterCustomControlMode`, `Device/UpdateDisplayItems`,
 `Device/ExitCustomControlMode`.
 
+### ✅ Los LEDs: resuelto (2026-12-19)
+
+`Channel/SetRGBInfo` **NO EXISTE** en el Times Frame. El comando real es
+`Channel/SetAmbientLight`, con estos campos (los mismos que reporta
+`Channel/GetAmbientLight`):
+
+```json
+{"Color":"#rrggbb","Brightness":0-100,"EqOnOff":0|1,"ColorCycle":0|1,"SelectEffect":0}
+```
+
+`EqOnOff: 1` = los LEDs reaccionan al microfono. El firmware fuerza `0` para
+que sigan al cuarto y no a la musica.
+
+**Mandar los cinco campos siempre:** omitir alguno deja el valor anterior, asi
+que el resultado dependeria de lo ultimo que haya tocado la app.
+
+#### El metodo de descubrimiento (reusar, no adivinar)
+
+El marco distingue tres casos y eso lo vuelve su propio oraculo:
+
+| Caso | Respuesta |
+|---|---|
+| Comando desconocido | `{"ReturnCode":1,"ReturnMessage":"Only accept JSON parameters"}` **sin eco** |
+| Comando valido | con eco de `Command`/`DeviceId`/`DeviceType`, `ReturnCode: 0` |
+| Comando que actuo | ademas `ReturnMessage: "OK"` o campos de datos |
+
+El mensaje de error es enganoso (no habla de JSON malformado, es "no
+existe"); campos basura en un comando valido NO estorban. El script del
+barrido quedo en el scratchpad de la sesion, pero son 15 lineas: mandar
+`{"Command": X}` y clasificar por si viene el eco.
+
+Asi aparecio `Channel/GetAmbientLight`. **No gastar tiempo adivinando payloads
+contra un comando que quiza ni existe: primero verificar que exista.**
+
 ### ❓ Comunidad, BAJA confianza
 
 `Channel/SetRGBInfo` — los parámetros (`SelectLightIndex` 1=borde / 2=trasero,

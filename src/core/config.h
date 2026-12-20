@@ -127,6 +127,23 @@
 #define COLOR_OK   "#b8bb26"
 
 // =====================================================================
+// Espejo de los LEDs del marco
+// =====================================================================
+
+// Los 26 LEDs RGB del marco se tinen del mismo color que el segmento
+// central de WLED. Es la parte mas visible del proyecto: el color se
+// percibe de reojo, sin tener que leer la pantalla.
+
+// Brillo minimo cuando las luces estan encendidas. WLED puede reportar un
+// bri muy bajo y el mapeo directo dejaria los LEDs practicamente apagados,
+// lo que se ve como una falla en vez de como un reflejo.
+#define AMBIENT_MIN_BRIGHTNESS 15
+
+// Cambio minimo por canal para volver a mandar el color. Evita gastarle
+// requests al marco (que responde lento) por variaciones imperceptibles.
+#define AMBIENT_COLOR_DEADBAND 6
+
+// =====================================================================
 // Brillo
 // =====================================================================
 

@@ -71,33 +71,45 @@ bool frame_exit_custom() {
 }
 
 // --------------------------------------------------------------------
-// SIN VERIFICAR
+// Ambient light: los 26 LEDs RGB
 // --------------------------------------------------------------------
-// Channel/SetRGBInfo: los parametros de abajo estan documentados para el
-// Times GATE, no para el Times FRAME. SelectLightIndex 1 = luz de borde,
-// 2 = luz trasera; LightList es un arreglo de 3 enteros donde la posicion
-// del efecto depende de SelectLightIndex. Como aplicar un color RGB
-// arbitrario (en vez de un indice de efecto) no esta documentado en
-// ningun lado que haya encontrado.
+// El comando correcto es Channel/SetAmbientLight. Channel/SetRGBInfo, que
+// es lo que documenta la comunidad para el Times Gate, NO existe en el
+// Frame: devuelve el error de comando desconocido.
 //
-// Antes de confiar en esto: configurar el color a mano desde la app de
-// Divoom y leer Channel/GetAllConf para ver que estructura devuelve el
-// aparato. Eso dira la forma real del payload.
-bool frame_set_leds(uint8_t r, uint8_t g, uint8_t b) {
-    char hex[8];
-    snprintf(hex, sizeof(hex), "#%02X%02X%02X", r, g, b);
+// Como se encontro: el marco distingue "comando desconocido" (ReturnCode 1
+// con ReturnMessage "Only accept JSON parameters" y SIN eco del Command) de
+// "comando valido" (ReturnCode 0 CON eco). Ese contraste sirve de oraculo
+// para barrer el espacio de nombres a ciegas, que es como aparecio
+// Channel/GetAmbientLight y su payload:
+//   {"Brightness":100,"ColorCycle":0,"EqOnOff":1,"Color":"#4131d6","SelectEffect":0}
 
+namespace {
+
+bool set_ambient(const char *hex, uint8_t brightness, bool eq_on) {
     JsonDocument doc;
-    doc["Command"] = "Channel/SetRGBInfo";
-    doc["SelectLightIndex"] = 1; // borde
-    doc["RGBColor"] = hex;       // nombre del campo: ADIVINADO
+    doc["Command"] = "Channel/SetAmbientLight";
+    doc["Color"] = hex;
+    doc["Brightness"] = constrain(brightness, 0, 100);
+    doc["EqOnOff"] = eq_on ? 1 : 0;
+    doc["ColorCycle"] = 0;
+    doc["SelectEffect"] = 0;
 
     String out;
     serializeJson(doc, out);
+    return frame_command(out);
+}
 
-    bool ok = frame_command(out);
-    if (!ok) {
-        ESP_LOGW(TAG, "SetRGBInfo rechazado (se esperaba: payload sin verificar)");
-    }
-    return ok;
+} // namespace
+
+bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100) {
+    char hex[8];
+    snprintf(hex, sizeof(hex), "#%02X%02X%02X", r, g, b);
+    // eq_on = false: un color fijo que espeja las tiras. Dejarlo en true
+    // haria que los LEDs siguieran la musica y no el estado del cuarto.
+    return set_ambient(hex, brightness_0_100, false);
+}
+
+bool frame_ambient_off() {
+    return set_ambient("#000000", 0, false);
 }
