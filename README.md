@@ -92,6 +92,29 @@ quitar elementos de un layout ya instalado, solo parchear su texto.
 Los mensajes se escriben cortos a propósito: caben 48 caracteres y más allá
 se corta a media palabra.
 
+**Estilo: fósforo verde con decaimiento.** Elegido el 2026-12-19 tras probar
+cuatro variantes en vivo sobre el marco:
+
+| | Estilo | Veredicto |
+|---|---|---|
+| 1 | Verde Matrix con decaimiento | **elegido** |
+| 2 | Bloque con fondo verde oscuro | gustaba, pero se prefirió conservar el desvanecido |
+| 3 | Ámbar CRT (VT220) | el color no convenció |
+| 4 | Semáforo por nivel (verde/ámbar/rojo) | descartado |
+
+El decaimiento y el color por severidad son **excluyentes** —ambos usan
+`FontColor`—, y se eligió que el color diga qué tan *reciente* es la línea:
+`#00FF41` el más nuevo (abajo), `#00B82E`, `#00701C` el más viejo (arriba).
+Fuente **276 "ProggyClean Regular"**, monoespaciada, a tamaño 26.
+
+> **Al cambiar colores, tamaños o fuentes hay que romper el caché.** El marco
+> indexa las propiedades por `(Type, posición-en-DispList)`, no por `ID`: un
+> firmware nuevo que reinstale un layout del **mismo largo** hace que el
+> aparato **reutilice la geometría vieja** y los colores nuevos se ignoran en
+> silencio. Por eso `task_dashboard` llama `frame_exit_custom()` una vez antes
+> del primer layout tras arrancar. Durante las pruebas manuales hay que
+> llamarlo entre cada variante.
+
 ### El override manual del dial
 
 Ese keepalive pelearía con el usuario: si eliges otro reloj desde la app del

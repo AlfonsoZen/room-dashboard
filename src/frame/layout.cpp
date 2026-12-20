@@ -56,7 +56,8 @@ void pomodoro_line(const RoomState &st, char *buf, size_t n) {
 }
 
 // Agrega un elemento de texto con la geometria comun.
-void add_text(JsonArray list, int id, int y, int font_size, const char *color, const char *msg) {
+void add_text(JsonArray list, int id, int y, int font_size, const char *color, const char *msg,
+              int font_id = FRAME_FONT_ID) {
     JsonObject o = list.add<JsonObject>();
     o["ID"] = id;
     o["Type"] = "Text";
@@ -66,7 +67,7 @@ void add_text(JsonArray list, int id, int y, int font_size, const char *color, c
     o["Height"] = font_size + 12;
     o["Align"] = 0; // 0=izq, 1=der, 2=centro
     o["FontSize"] = font_size;
-    o["FontID"] = FRAME_FONT_ID;
+    o["FontID"] = font_id;
     o["FontColor"] = color;
     o["BgColor"] = COLOR_BG;
     o["TextMessage"] = msg;
@@ -128,14 +129,19 @@ String layout_build(const RoomState &state) {
     pomodoro_line(state, pomo, sizeof(pomo));
 
     add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,   greeting_current());
-    add_text(list, SLOT_LIGHTS,   400, 36, COLOR_WARN, lights);
+    add_text(list, SLOT_LIGHTS,   400, 36, COLOR_FG,   lights);
     add_text(list, SLOT_POMO,     470, 36, COLOR_OK,   pomo);
 
-    // Cola de logs, abajo del todo y en monoespaciado visual: el mas
-    // reciente arriba. Color tenue para que no compita con el saludo.
-    add_text(list, SLOT_LOG0, 1060, 22, COLOR_DIM, log_tail_line(0));
-    add_text(list, SLOT_LOG1, 1095, 22, COLOR_DIM, log_tail_line(1));
-    add_text(list, SLOT_LOG2, 1130, 22, COLOR_DIM, log_tail_line(2));
+    // Cola de logs, abajo del todo. Se pinta del mas VIEJO arriba al mas
+    // reciente abajo, como una terminal de verdad, con el color apagandose
+    // hacia arriba (ver COLOR_LOG_* en config.h).
+    const char *log_colors[LOG_TAIL_LINES] = { COLOR_LOG_OLD, COLOR_LOG_MID, COLOR_LOG_NEW };
+    for (int i = 0; i < LOG_TAIL_LINES; i++) {
+        // log_tail_line(0) es el mas reciente, y va hasta ABAJO.
+        const int age = LOG_TAIL_LINES - 1 - i;
+        add_text(list, SLOT_LOG0 + age, LOG_FIRST_Y + i * LOG_LINE_SPACING,
+                 LOG_FONT_SIZE, log_colors[i], log_tail_line(age), LOG_FONT_ID);
+    }
 
     // Relleno de 1x1 fuera de la vista. El firmware cachea las propiedades
     // de cada elemento por (Type, posicion-en-DispList), no por ID: si se

@@ -136,6 +136,30 @@
 // disponibles via Channel/GetFontList (sin verificar en este aparato).
 #define FRAME_FONT_ID 52
 
+// --- Cola de logs: estilo "matrix" con decaimiento de fosforo ---
+//
+// ELEGIDO el 2026-12-19 tras probar cuatro estilos en vivo sobre el marco.
+// Se descartaron: ambar CRT (el color no convencio), semaforo por nivel
+// (verde/ambar/rojo) y bloque con fondo verde -- este ultimo gustaba, pero
+// se prefirio conservar el desvanecido.
+//
+// El decaimiento y el color por severidad son EXCLUYENTES: los dos usan
+// FontColor. Se eligio que el color diga que tan RECIENTE es la linea.
+#define COLOR_LOG_NEW "#00FF41"   // el mas reciente, brillante
+#define COLOR_LOG_MID "#00B82E"
+#define COLOR_LOG_OLD "#00701C"   // el mas viejo, casi apagado
+
+// 276 = "ProggyClean Regular", monoespaciada de programador. Salio de
+// Device/GetLocalFontList (OJO: Channel/GetFontList y Device/GetFontList NO
+// existen en el Frame; solo esa).
+#define LOG_FONT_ID 276
+#define LOG_FONT_SIZE 26
+
+// Separacion vertical entre renglones de log. Tiene que ser mayor que
+// LOG_FONT_SIZE + 12 (la altura del elemento) o se enciman.
+#define LOG_LINE_SPACING 40
+#define LOG_FIRST_Y 1045
+
 // Paleta (gruvbox dark, combina con las tiras en calido).
 #define COLOR_FG   "#ebdbb2"
 #define COLOR_BG   "#1d2021"

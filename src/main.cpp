@@ -113,6 +113,13 @@ void task_dashboard(void *pv) {
 
     if (frame_ping()) {
         RD_LOGI(TAG, "marco responde en %s:%d", FRAME_HOST, FRAME_PORT);
+        // Obligatorio antes del primer layout: el marco cachea las
+        // propiedades de cada elemento por (Type, posicion-en-DispList), no
+        // por ID. Sin este Exit, un firmware nuevo que cambie FontColor,
+        // FontSize o FontID reinstala un layout del mismo largo y el
+        // aparato REUSA la geometria vieja -- los colores nuevos se
+        // ignorarian en silencio.
+        frame_exit_custom();
     } else {
         RD_LOGW(TAG, "el marco NO responde; revisar FRAME_HOST en secrets.h");
     }
