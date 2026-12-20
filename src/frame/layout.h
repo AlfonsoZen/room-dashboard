@@ -10,6 +10,11 @@ String layout_build(const RoomState &state);
 // Construye el payload de Device/UpdateDisplayItems con los 6 textos.
 String layout_text_patch(const RoomState &state);
 
+// Nombre del PNG de pixel art para el color actual, o nullptr si no hay
+// variante para ese color. Lo usa main.cpp para saber cuando hay que
+// invalidar el cache del marco antes de reinstalar.
+const char *art_variant(const RoomState &st);
+
 // Ruta de la imagen de fondo correspondiente a la escena.
 const char *layout_scene_asset(Scene scene);
 
@@ -17,13 +22,12 @@ const char *layout_scene_asset(Scene scene);
 // asi que no reordenar sin actualizar layout_text_patch().
 enum TextSlot : int {
     SLOT_GREETING = 10,   // saludo aleatorio (ver frame/greetings.h)
-    SLOT_LIGHTS   = 11,   // "Luces: apagadas" / "Aurora" / "Calido 78%"
+    SLOT_LOG4     = 11,   // el mas viejo de los cinco
     SLOT_POMO     = 12,   // Pomodoro: VACIO salvo que haya uno activo
     SLOT_LOG0     = 13,   // cola de logs, el mas reciente
     SLOT_LOG1     = 14,
     SLOT_LOG2     = 15,
-    SLOT_LOG3     = 17,   // el mas viejo
-    SLOT_SWATCH   = 16,   // cuadro con el color real del cuarto
+    SLOT_LOG3     = 17,
 };
 
 // VERIFICADO el 2026-12-20: el tope de 6 elementos Text que documenta la

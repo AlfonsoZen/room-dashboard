@@ -158,7 +158,7 @@
 // Separacion vertical entre renglones de log. Tiene que ser mayor que
 // LOG_FONT_SIZE + 12 (la altura del elemento) o se enciman.
 #define LOG_LINE_SPACING 40
-#define LOG_FIRST_Y 1010
+#define LOG_FIRST_Y 1110
 
 // =====================================================================
 // Presupuesto de elementos del layout
@@ -194,9 +194,17 @@
 //
 // Ventaja sobre adb: cambiar el arte es un git push, no un cable.
 #define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets"
-#define ART_X 160
-#define ART_Y 500
-#define ART_SIZE 470
+// ART_SIZE tiene que coincidir EXACTO con las dimensiones del PNG en
+// assets/. VERIFICADO el 2026-12-20 tras seis rondas de pruebas: el marco
+// NO escala las imagenes. Un elemento Image solo dibuja si la imagen viene
+// a su Width/Height declarados.
+//
+// No era el formato (JPEG vs PNG), ni el peso (un JPEG de 64 KB fallaba y
+// un PNG de 78 KB funcionaba), ni un techo de 300 px: era la coincidencia.
+// Si se cambia este numero, hay que regenerar los PNG al mismo tamano.
+#define ART_SIZE 680
+#define ART_X ((FRAME_CANVAS_W - ART_SIZE) / 2)
+#define ART_Y 400
 
 // --- Cuadro de color del cuarto ---
 //

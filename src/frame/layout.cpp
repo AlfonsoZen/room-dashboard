@@ -27,32 +27,6 @@ const char *scene_label(Scene s) {
 // El nombre del preset gana porque es mas informativo que el color: cuando
 // corre "Aurora", decir "Morado 80%" describe un instante de un efecto que
 // esta cambiando, no lo que de verdad esta pasando.
-void lights_line(const RoomState &st, char *buf, size_t n) {
-    if (!st.lights_on) {
-        snprintf(buf, n, "Luces: apagadas");
-        return;
-    }
-
-    const char *preset = wled_preset_name(st.preset_id);
-    const unsigned pct = (st.brightness * 100U) / 255U;
-
-    // El nombre del preset gana al del color: mientras corre "Aurora" el
-    // color cambia constantemente, asi que decir "morado 80%" describe un
-    // instante de un efecto, no lo que pasa. Cuando NO hay preset se usa
-    // color_name() y no la escena: la escena solo distingue 5 casos y
-    // llamaba "Frio" al azul, al morado y al magenta por igual.
-    // El cuadro va DENTRO de esta linea y no en un elemento aparte: solo
-    // hay 6 slots de Text y gastar uno en dos bloquecitos costaba un
-    // renglon de log. El precio es que la etiqueta se tine del color del
-    // cuarto en vez de quedarse blanca, porque un Text tiene un solo
-    // FontColor.
-    if (preset != nullptr) {
-        snprintf(buf, n, "Luces: %s  %u%%  " SWATCH_BLOCKS, preset, pct);
-    } else {
-        snprintf(buf, n, "Luces: %s  %u%%  " SWATCH_BLOCKS,
-                 color_name(st.lights_on, st.r, st.g, st.b), pct);
-    }
-}
 
 // Linea del Pomodoro. Cadena vacia = el slot no se ve. Es la forma de
 // "ocultar" un elemento: el firmware del marco no permite quitarlos de un
@@ -70,7 +44,7 @@ void pomodoro_line(const RoomState &st, char *buf, size_t n) {
 // Los IDs de log no son consecutivos (SLOT_LOG3 = 17, porque 16 ya lo usa
 // el cuadro de color), asi que no sirve SLOT_LOG0 + i.
 int log_slot(int age) {
-    static const int kSlots[LOG_TAIL_LINES] = { SLOT_LOG0, SLOT_LOG1, SLOT_LOG2, SLOT_LOG3 };
+    static const int kSlots[LOG_TAIL_LINES] = { SLOT_LOG0, SLOT_LOG1, SLOT_LOG2 };
     return kSlots[age];
 }
 
@@ -157,32 +131,17 @@ String layout_build(const RoomState &state) {
         o["BgColor"] = COLOR_BG;
     }
 
-    // Los 6 slots de texto, que es el tope del firmware.
-    char lights[64];
-    lights_line(state, lights, sizeof(lights));
-
+    // Los 6 slots de Text, que es el tope verificado del firmware.
     char pomo[32];
     pomodoro_line(state, pomo, sizeof(pomo));
 
-    // Apagadas -> todo en gris. Encendidas -> etiqueta legible en blanco y
-    // el cuadro con el color real escalado por el brillo.
-    // Toda la linea lleva el color real del cuarto, escalado por el brillo.
-    // Gris cuando estan apagadas.
-    char lights_hex[8];
-    if (state.lights_on) {
-        color_hex_scaled(state.r, state.g, state.b, state.brightness, lights_hex);
-    } else {
-        snprintf(lights_hex, sizeof(lights_hex), "%s", COLOR_OFF);
-    }
-    const char *lights_color = lights_hex;
-
-    add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,   greeting_current());
-    add_text(list, SLOT_LIGHTS,   440, 36, lights_color, lights);
-    // El Pomodoro solo ocupa slot cuando hay sesion. Si entra, se dibuja
-    // un renglon menos de log: son 6 Text en total y no hay mas.
-    const int log_lines = state.pomodoro_active ? (LOG_TAIL_LINES - 1) : LOG_TAIL_LINES;
+    add_text(list, SLOT_GREETING, 270, 48, COLOR_FG, greeting_current());
+    // Con 3 renglones de log sobran slots de los 6, asi que el Pomodoro ya
+    // no sacrifica ninguno: entra entre el saludo y el pixel art cuando hay
+    // sesion, y simplemente no se agrega cuando no la hay.
+    const int log_lines = LOG_TAIL_LINES;
     if (state.pomodoro_active) {
-        add_text(list, SLOT_POMO, 965, 30, COLOR_OK, pomo);
+        add_text(list, SLOT_POMO, 340, 34, COLOR_OK, pomo);
     }
 
     // Pixel art del cuarto, en el hueco entre Luces y los logs. Los Image
@@ -212,7 +171,7 @@ String layout_build(const RoomState &state) {
     // Cola de logs, abajo del todo. Se pinta del mas VIEJO arriba al mas
     // reciente abajo, como una terminal de verdad, con el color apagandose
     // hacia arriba (ver COLOR_LOG_* en config.h).
-    const char *log_colors[LOG_TAIL_LINES] = { COLOR_LOG_OLD, COLOR_LOG_OLD, COLOR_LOG_MID, COLOR_LOG_NEW };
+    const char *log_colors[LOG_TAIL_LINES] = { COLOR_LOG_OLD, COLOR_LOG_MID, COLOR_LOG_NEW };
     for (int i = LOG_TAIL_LINES - log_lines; i < LOG_TAIL_LINES; i++) {
         // log_tail_line(0) es el mas reciente, y va hasta ABAJO.
         const int age = LOG_TAIL_LINES - 1 - i;
@@ -268,18 +227,12 @@ String layout_text_patch(const RoomState &state) {
     }
     {
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_LIGHTS;
-        lights_line(state, buf, sizeof(buf));
-        o["TextMessage"] = buf;
-    }
-    {
-        JsonObject o = list.add<JsonObject>();
         o["ID"] = SLOT_POMO;
         pomodoro_line(state, buf, sizeof(buf));
         o["TextMessage"] = buf;
     }
 
-    // Los tres renglones de log se mandan en cada ciclo: es lo que los
+    // Los renglones de log se mandan en cada ciclo: es lo que los
     // mantiene vivos en pantalla.
     for (int i = 0; i < LOG_TAIL_LINES; i++) {
         JsonObject o = list.add<JsonObject>();

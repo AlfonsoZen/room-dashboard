@@ -11,6 +11,7 @@
 #include "core/state_types.h"
 #include "frame/divoom_client.h"
 #include "frame/greetings.h"
+#include "frame/layout.h"
 #include "net/ota.h"
 #include "net/status_server.h"
 #include "sources/peers.h"
@@ -136,6 +137,10 @@ void task_dashboard(void *pv) {
     uint32_t last_greeting_ms = 0;
 
     // Color con el que se instalo el layout vigente.
+    // Ultima variante de pixel art instalada, para saber cuando el marco
+    // tiene que volver a descargar la imagen.
+    const char *last_variant = nullptr;
+
     int16_t last_layout_r = -1, last_layout_g = -1, last_layout_b = -1;
     uint8_t last_layout_bri = 0;
     bool last_layout_on = false;
@@ -247,7 +252,23 @@ void task_dashboard(void *pv) {
         const bool needs_refresh = (now - last_full_refresh_ms) >= FRAME_FULL_REFRESH_MS;
 
         if (!layout_installed || needs_refresh || (scene_is_new && cooldown_ok)) {
+            // El cache del marco indexa por (Type, posicion) e incluye el
+            // Url de los Image: sin esto el aparato se queda con la PRIMERA
+            // imagen que bajo y nunca la cambia, aunque el layout diga otra
+            // URL. El truco del relleno alternante basta para FontColor
+            // pero NO para Url -- verificado el 2026-12-20.
+            //
+            // Solo se hace cuando la variante cambio de verdad, porque
+            // ExitCustomControlMode parpadea ~1.5s y el keepalive de 60s lo
+            // dispararia cada minuto.
+            const char *variant = art_variant(local);
+            if (variant != last_variant) {
+                frame_exit_custom();
+                vTaskDelay(pdMS_TO_TICKS(1200));
+            }
+
             if (frame_install_layout(local)) {
+                last_variant = variant;
                 layout_installed = true;
                 last_layout_r = local.r;
                 last_layout_g = local.g;
