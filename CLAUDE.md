@@ -82,7 +82,7 @@ por si esta placa algún día absorbe audio o ML como la de `../wake-up-system`.
 |---|---|---|---|---|
 | `task_wifi` | 0 | 2 | 4096 | Conecta y mantiene Wi-Fi, con backoff exponencial hasta 60 s |
 | `task_net` | 0 | 3 | 8192 | Bombea ArduinoOTA + servidor HTTP cada 50 ms |
-| `task_dashboard` | 0 | 1 | 8192 | Poll de WLED → clasifica escena → empuja al marco |
+| `task_dashboard` | 0 | 1 | 8192 | Poll de WLED → clasifica color → empuja al marco |
 
 `task_net` va a prioridad **3** (la más alta de las tres) a propósito: durante
 una subida de firmware, es su `handle()` quien escribe la flash. Si se atrasa,
@@ -215,6 +215,52 @@ resolverlo:** configurar el color a mano desde la app de Divoom y leer
 `Channel/GetAllConf` para ver qué estructura devuelve el aparato.
 
 ---
+
+## 3.5 Las cuatro trampas de los elementos Image
+
+Encontradas el 2026-12-20 a lo largo de una sesion larga. Todas estan
+codificadas; **no "arreglar" ninguna sin releer esto**.
+
+### a) La imagen debe venir al tamano EXACTO del elemento
+El marco **no escala**. Un `Image` de `Width/Height` 680 solo dibuja si el
+archivo mide 680x680. No era el formato, ni el peso (un JPEG de 64 KB
+fallaba y un PNG de 78 KB funcionaba), ni un techo de 300 px: era la
+coincidencia. `ART_SIZE` y las dimensiones de `assets/v2/*.png` **tienen que
+moverse juntos**.
+
+### b) El decodificador intercambia los canales R y B
+Siempre, no solo en PNG de paleta. Se detecto mirando la escena y no las
+tiras: la madera salia azul, la pared azul cafe, el cubo Rubik azulado. Por
+eso `assets/v2/` tiene las imagenes con **R y B ya intercambiados**: el
+error del marco las deja bien en pantalla.
+
+> Corolario: un color simetrico en R/B (como el morado #FF00FF) se ve
+> IGUAL con o sin el bug. Durante horas parecio que "la imagen no
+> cambiaba", cuando en realidad cambiaba y solo el morado se veia bien.
+
+### c) El cache de bitmaps indexa por (Type, indice-entre-elementos-del-mismo-tipo)
+**No** por posicion absoluta en el `DispList`. Con un solo elemento `Image`
+siempre es el "Image #0" y el aparato devuelve eternamente el primer bitmap
+que bajo, ignorando cualquier `Url` nuevo.
+
+Por eso cada variante de arte cae en **su** indice de `Image` (rojo 0, azul
+1, cian 2, morado 3, dia 4, noche 5), precedida de placeholders de 1x1
+fuera de pantalla. Asi el cache de cada indice es correcto por construccion.
+
+Lo que **NO** funciona, ya probado:
+- contador en la query de la URL (`?v=12`): el marco ni vuelve a pedirla
+- alternar el largo del `DispList`: refresca `FontColor` y geometria, pero
+  no el bitmap de los `Image`
+- rellenos de otro tipo (`Year`) antes del `Image`: irrelevantes
+- `ExitCustomControlMode` antes de cada install: **si** funciona, pero
+  restaura el dial anterior ~1.5s y se ve como si el marco "regresara al
+  modo celular" en cada cambio de color
+
+### d) raw.githubusercontent.com cachea unos minutos
+Cambiar un PNG en el repo **no** se refleja de inmediato. Hay que esperar y
+verificar por tamano antes de flashear, o se depura un fantasma. Si hay que
+corregir arte, **crear `/v3`** en vez de sobrescribir `/v2`: una ruta nueva
+evita de paso el cache del punto (c).
 
 ## 4. Trampas del firmware del marco (ya codificadas, no "arreglar")
 

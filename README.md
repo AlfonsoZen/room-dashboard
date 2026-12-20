@@ -59,14 +59,50 @@ una **escena**, y empuja al marco. Los textos se parchean en cada ciclo porque
 son baratos (~200 B); el layout completo solo se reinstala cuando cambia la
 escena o cada 60 s como keepalive.
 
+### Lo que se ve
+
+```
+                 01:47                  hora (Orbitron Black)
+
+            Hola Alfonso                saludo aleatorio
+
+      ┌──────────────────────┐
+      │                      │
+      │   pixel art del      │          680×680, variante segun
+      │       cuarto         │          el color real de WLED
+      │                      │
+      └──────────────────────┘
+
+  I> marco responde en 192.168.0.148     cola de logs, verde
+  W> [pc] WLED no responde               con decaimiento
+  I> LEDs #FF00FF al 92%
+```
+
+Con las luces apagadas el arte cambia a la variante de día o de noche,
+según la hora (NTP, `CST6`).
+
 ### Las seis líneas
 
 | Slot | Contenido |
 |---|---|
 | 10 | **Saludo** aleatorio, 28 variantes, rota cada 10 min |
-| 11 | **Luces**: `apagadas` / nombre del preset / escena + % |
-| 12 | **Pomodoro**: vacío salvo que haya sesión activa |
+| 12 | **Pomodoro**: solo cuando hay sesión activa |
 | 13–15 | **Cola de logs**, abajo del todo, estilo terminal |
+
+El tope de **6 elementos `Text`** es real y está verificado (se instalaron
+1 `Time` + 8 `Text` numerados: se dibujan exactamente 6, y el `Time` no
+cuenta). Los `Image` tienen su propio tope de 10.
+
+### Cambiar el saludo sin esperar
+
+```sh
+curl "http://192.168.0.44/greeting"                      # otro al azar
+curl "http://192.168.0.44/greeting?text=Feliz navidad"   # uno fijo
+curl "http://192.168.0.44/greeting"                      # reanuda la rotación
+```
+
+Un saludo fijo **no** lo pisa la rotación de 10 minutos. Acepta `GET` para
+poder tocarlo desde el navegador del celular.
 
 Las líneas de `PC`, `net` (RSSI) y `flota` (WLED ok / heap) se quitaron: la
 primera porque su proyecto está pausado, la segunda porque era diagnóstico
