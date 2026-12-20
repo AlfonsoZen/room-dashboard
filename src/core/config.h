@@ -158,7 +158,45 @@
 // Separacion vertical entre renglones de log. Tiene que ser mayor que
 // LOG_FONT_SIZE + 12 (la altura del elemento) o se enciman.
 #define LOG_LINE_SPACING 40
-#define LOG_FIRST_Y 1005
+#define LOG_FIRST_Y 1010
+
+// =====================================================================
+// Presupuesto de elementos del layout
+// =====================================================================
+//
+// VERIFICADO el 2026-12-20 instalando 1 Time + 8 Text numerados: se dibujan
+// EXACTAMENTE 6 Text y el 7 y el 8 no aparecen. El elemento Time NO cuenta
+// contra ese tope.
+//
+// Antes se habia concluido lo contrario, por un error de conteo: en la
+// prueba anterior se etiqueto como "SEPTIMO" un elemento que era el SEXTO,
+// porque se conto el reloj dentro de la secuencia. El sintoma fue que el
+// firmware instalaba 8 Text y solo se veian 2 de los 4 renglones de log.
+//
+// Reparto actual de los 6:
+//   1  saludo
+//   2  Luces + cuadro de color (fundidos: un Text tiene un solo FontColor)
+//   3-6  cuatro renglones de log
+//   (el Pomodoro entra solo cuando hay sesion activa, sacrificando el log
+//    mas viejo)
+//
+// Los Image tienen su propio tope de 10, aparte.
+#define FRAME_MAX_TEXT_VERIFIED 6
+
+// --- Pixel art del cuarto ---
+//
+// Se sirve desde GitHub. VERIFICADO el 2026-12-20: los elementos Image SI
+// cargan URLs de terceros en este firmware (raw.githubusercontent.com
+// funciono), pese a que la documentacion de la comunidad dice que solo
+// f.divoom-gz.com esta en whitelist. upload.wikimedia.org NO cargo, asi que
+// el filtro existe pero no es tan estricto; probar antes de confiar en un
+// host nuevo.
+//
+// Ventaja sobre adb: cambiar el arte es un git push, no un cable.
+#define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets"
+#define ART_X 160
+#define ART_Y 500
+#define ART_SIZE 470
 
 // --- Cuadro de color del cuarto ---
 //

@@ -1,6 +1,7 @@
 #include "frame/layout.h"
 
 #include <ArduinoJson.h>
+#include <string.h>
 #include <stdio.h>
 
 #include "core/log_tail.h"
@@ -40,10 +41,15 @@ void lights_line(const RoomState &st, char *buf, size_t n) {
     // instante de un efecto, no lo que pasa. Cuando NO hay preset se usa
     // color_name() y no la escena: la escena solo distingue 5 casos y
     // llamaba "Frio" al azul, al morado y al magenta por igual.
+    // El cuadro va DENTRO de esta linea y no en un elemento aparte: solo
+    // hay 6 slots de Text y gastar uno en dos bloquecitos costaba un
+    // renglon de log. El precio es que la etiqueta se tine del color del
+    // cuarto en vez de quedarse blanca, porque un Text tiene un solo
+    // FontColor.
     if (preset != nullptr) {
-        snprintf(buf, n, "Luces: %s  %u%%", preset, pct);
+        snprintf(buf, n, "Luces: %s  %u%%  " SWATCH_BLOCKS, preset, pct);
     } else {
-        snprintf(buf, n, "Luces: %s  %u%%",
+        snprintf(buf, n, "Luces: %s  %u%%  " SWATCH_BLOCKS,
                  color_name(st.lights_on, st.r, st.g, st.b), pct);
     }
 }
@@ -87,6 +93,23 @@ void add_text(JsonArray list, int id, int y, int font_size, const char *color, c
 }
 
 } // namespace
+
+// Variante del pixel art para el color actual. nullptr = no hay arte para
+// ese color y no se dibuja nada (mejor un hueco que una imagen que miente
+// sobre el color del cuarto).
+const char *art_variant(const RoomState &st) {
+    if (!st.lights_on) {
+        return nullptr;
+    }
+    const char *c = color_name(st.lights_on, st.r, st.g, st.b);
+    // Solo existen estas cuatro por ahora. Agregar aqui al subir mas a
+    // assets/ del repo.
+    if (strcmp(c, "cian") == 0)   return "cuarto-cian.jpg";
+    if (strcmp(c, "azul") == 0)   return "cuarto-azul.jpg";
+    if (strcmp(c, "rojo") == 0)   return "cuarto-rojo.jpg";
+    if (strcmp(c, "morado") == 0) return "cuarto-morado.jpg";
+    return nullptr;
+}
 
 const char *layout_scene_asset(Scene scene) {
     switch (scene) {
@@ -143,44 +166,54 @@ String layout_build(const RoomState &state) {
 
     // Apagadas -> todo en gris. Encendidas -> etiqueta legible en blanco y
     // el cuadro con el color real escalado por el brillo.
-    char swatch_hex[8];
-    const char *lights_color;
+    // Toda la linea lleva el color real del cuarto, escalado por el brillo.
+    // Gris cuando estan apagadas.
+    char lights_hex[8];
     if (state.lights_on) {
-        lights_color = COLOR_FG;
-        color_hex_scaled(state.r, state.g, state.b, state.brightness, swatch_hex);
+        color_hex_scaled(state.r, state.g, state.b, state.brightness, lights_hex);
     } else {
-        lights_color = COLOR_OFF;
-        snprintf(swatch_hex, sizeof(swatch_hex), "%s", COLOR_OFF);
+        snprintf(lights_hex, sizeof(lights_hex), "%s", COLOR_OFF);
     }
+    const char *lights_color = lights_hex;
 
     add_text(list, SLOT_GREETING, 320, 48, COLOR_FG,   greeting_current());
-    add_text(list, SLOT_LIGHTS,   440, 36, lights_color, lights, FRAME_FONT_ID,
-             SWATCH_X - 40 - 20);
-    add_text(list, SLOT_POMO,     510, 36, COLOR_OK,   pomo);
+    add_text(list, SLOT_LIGHTS,   440, 36, lights_color, lights);
+    // El Pomodoro solo ocupa slot cuando hay sesion. Si entra, se dibuja
+    // un renglon menos de log: son 6 Text en total y no hay mas.
+    const int log_lines = state.pomodoro_active ? (LOG_TAIL_LINES - 1) : LOG_TAIL_LINES;
+    if (state.pomodoro_active) {
+        add_text(list, SLOT_POMO, 965, 30, COLOR_OK, pomo);
+    }
 
-    // El cuadro de color. Es un elemento aparte porque un Text tiene un
-    // solo FontColor, y la etiqueta debe quedarse legible.
-    {
+    // Pixel art del cuarto, en el hueco entre Luces y los logs. Los Image
+    // tienen su propio tope (10) y no compiten con los 6 de Text.
+    const char *variant = art_variant(state);
+    if (variant != nullptr) {
+        char url[160];
+        snprintf(url, sizeof(url), "%s/%s", ART_BASE, variant);
+
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = SLOT_SWATCH;
-        o["Type"] = "Text";
-        o["StartX"] = SWATCH_X;
-        o["StartY"] = 440;
-        o["Width"] = FRAME_CANVAS_W - SWATCH_X - 40;
-        o["Height"] = SWATCH_SIZE + 12;
+        o["ID"] = 30;
+        o["Type"] = "Image";
+        o["StartX"] = ART_X;
+        o["StartY"] = ART_Y;
+        o["Width"] = ART_SIZE;
+        o["Height"] = ART_SIZE;
         o["Align"] = 0;
-        o["FontSize"] = SWATCH_SIZE;
+        o["Url"] = url;
+        o["ImgLocalFlag"] = 0;
+        // Los Image exigen los campos de fuente aunque no signifiquen nada.
+        o["FontSize"] = 12;
         o["FontID"] = FRAME_FONT_ID;
-        o["FontColor"] = swatch_hex;
+        o["FontColor"] = "#000000";
         o["BgColor"] = COLOR_BG;
-        o["TextMessage"] = SWATCH_BLOCKS;
     }
 
     // Cola de logs, abajo del todo. Se pinta del mas VIEJO arriba al mas
     // reciente abajo, como una terminal de verdad, con el color apagandose
     // hacia arriba (ver COLOR_LOG_* en config.h).
     const char *log_colors[LOG_TAIL_LINES] = { COLOR_LOG_OLD, COLOR_LOG_OLD, COLOR_LOG_MID, COLOR_LOG_NEW };
-    for (int i = 0; i < LOG_TAIL_LINES; i++) {
+    for (int i = LOG_TAIL_LINES - log_lines; i < LOG_TAIL_LINES; i++) {
         // log_tail_line(0) es el mas reciente, y va hasta ABAJO.
         const int age = LOG_TAIL_LINES - 1 - i;
         add_text(list, log_slot(age), LOG_FIRST_Y + i * LOG_LINE_SPACING,
