@@ -80,6 +80,14 @@ void task_dashboard(void *pv) {
     uint32_t last_full_refresh_ms = 0;
     bool layout_installed = false;
 
+    // Override manual: ver MANUAL_OVERRIDE_MS en config.h. expected_clock_id
+    // arranca en -1 ("todavia no se cual es") para que la primera lectura
+    // solo establezca la linea base y no se interprete como intervencion.
+    int32_t expected_clock_id = -1;
+    uint32_t last_clock_check_ms = 0;
+    bool override_active = false;
+    uint32_t override_started_ms = 0;
+
     for (;;) {
         RoomState local;
         xSemaphoreTake(g_state_mutex, portMAX_DELAY);
@@ -96,6 +104,44 @@ void task_dashboard(void *pv) {
         xSemaphoreGive(g_state_mutex);
 
         const uint32_t now = millis();
+
+        // --- Override manual del dial ---------------------------------
+        // Toda la aritmetica de tiempo usa restas de unsigned a proposito:
+        // es segura cuando millis() da la vuelta a los ~49 dias, mientras
+        // que comparar contra un "deadline" precalculado no lo es.
+        if (override_active && (now - override_started_ms) >= MANUAL_OVERRIDE_MS) {
+            override_active = false;
+            layout_installed = false; // fuerza reinstalacion al retomar
+            ESP_LOGI(TAG, "override vencido, retomando el control del marco");
+        }
+
+        if ((now - last_clock_check_ms) >= CLOCK_CHECK_INTERVAL_MS) {
+            last_clock_check_ms = now;
+            int32_t clock_id = frame_get_clock_id();
+
+            if (clock_id >= 0) {
+                if (expected_clock_id >= 0 && clock_id != expected_clock_id && !override_active) {
+                    override_active = true;
+                    override_started_ms = now;
+                    ESP_LOGI(TAG, "el dial cambio (%ld -> %ld): alguien esta usando la app, "
+                                  "cediendo el control %lu min",
+                             (long)expected_clock_id, (long)clock_id,
+                             (unsigned long)(MANUAL_OVERRIDE_MS / 60000UL));
+                }
+                expected_clock_id = clock_id;
+            }
+        }
+
+        if (override_active) {
+            // Nada de escribirle al marco mientras el usuario manda. No se
+            // llama ExitCustomControlMode: al elegir otro dial el marco ya
+            // salio del modo custom, y Exit restauraria el dial ANTERIOR,
+            // que es justo pelearse con la persona.
+            vTaskDelay(pdMS_TO_TICKS(WLED_POLL_INTERVAL_MS));
+            continue;
+        }
+        // --------------------------------------------------------------
+
         const bool scene_is_new = (local.scene != last_scene);
         const bool cooldown_ok = (now - last_scene_change_ms) >= SCENE_CHANGE_COOLDOWN_MS;
         const bool needs_refresh = (now - last_full_refresh_ms) >= FRAME_FULL_REFRESH_MS;

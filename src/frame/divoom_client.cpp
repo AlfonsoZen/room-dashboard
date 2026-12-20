@@ -25,6 +25,19 @@ bool frame_ping(String *out_body) {
     return frame_command(simple_command("Channel/GetClockInfo"), out_body);
 }
 
+int32_t frame_get_clock_id() {
+    String body;
+    if (!frame_command(simple_command("Channel/GetClockInfo"), &body)) {
+        return -1;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, body)) {
+        return -1;
+    }
+    return doc["ClockId"] | -1;
+}
+
 bool frame_set_brightness(uint8_t pct_0_100) {
     JsonDocument doc;
     doc["Command"] = "Channel/SetBrightness";

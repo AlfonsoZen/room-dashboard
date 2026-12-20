@@ -59,6 +59,22 @@ una **escena**, y empuja al marco. Los textos se parchean en cada ciclo porque
 son baratos (~200 B); el layout completo solo se reinstala cuando cambia la
 escena o cada 60 s como keepalive.
 
+### El override manual del dial
+
+Ese keepalive pelearía con el usuario: si eliges otro reloj desde la app del
+celular, la placa te lo arrebataría al minuto. Para evitarlo vigila el
+`ClockId` cada 10 s. Si cambió sin que ella lo pidiera, asume que fue una
+persona y **cede el control 30 minutos** — ni reinstala layout ni parchea
+texto. Al vencer, retoma.
+
+Funciona porque `Device/EnterCustomControlMode` **no** modifica el `ClockId`
+(verificado: se quedó en 92 antes y después de instalar el layout), así que un
+cambio de `ClockId` solo puede venir de alguien eligiendo otro dial.
+
+Durante el override **no** se llama `ExitCustomControlMode`: al elegir otro
+dial el marco ya salió del modo custom, y `Exit` restauraría el dial
+*anterior* — justo pelearse con la persona.
+
 ## Hardware
 
 | | |
@@ -94,6 +110,7 @@ curl -X GET -H 'Content-Type: application/json' \
 | `Device/EnterCustomControlMode` | alta | instalar el layout |
 | `Device/UpdateDisplayItems` | alta | **parchear texto en vivo** |
 | `Device/ExitCustomControlMode` | alta | devolver el dial normal |
+| `Channel/SetClockSelectId` | alta | cambiar de dial (se usó para probar el override) |
 | `Channel/SetRGBInfo` | **baja** | los 26 LEDs — payload sin verificar |
 
 ### Tres trampas que ya están documentadas en el código
@@ -131,6 +148,13 @@ que caben cientos.
 que el marco no se quede en negro por una ruta inválida.
 
 ## Instalación
+
+> **Leer el serial en WSL es frágil.** El enlace usbip se degrada bajo carga
+> (`vhci_hcd: urb->status -104`, que es `ECONNRESET`) y entonces el puerto
+> devuelve basura constante a *cualquier* baud — parece boot loop sin serlo.
+> Si pasa: `usbipd detach --busid 5-2 && usbipd attach --wsl --busid 5-2`.
+> Para saber si la placa vive sin depender del USB: `ping 192.168.0.44`.
+> Y usa pyserial, no `cat /dev/ttyUSB0`.
 
 ```sh
 cp src/core/secrets.example.h src/core/secrets.h

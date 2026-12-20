@@ -51,6 +51,25 @@
 // el dial desde la app, el layout se vuelve a imponer.
 #define FRAME_FULL_REFRESH_MS 60000
 
+// --- Override manual del dial ---
+//
+// El keepalive de arriba pelea con el usuario: si alguien elige otro reloj
+// desde la app del celular, la placa se lo arrebataria al siguiente
+// refresco. Para evitarlo, se vigila el ClockId que reporta
+// Channel/GetClockInfo. Si cambia sin que esta placa lo haya pedido, se
+// asume que fue una persona y se cede el control por un rato.
+//
+// VERIFICADO el 2026-12-19: Device/EnterCustomControlMode NO modifica el
+// ClockId (se quedo en 92 antes y despues de instalar el layout). Por eso
+// el ClockId sirve como senal limpia de "intervencion humana": solo cambia
+// cuando alguien elige otro dial.
+#define MANUAL_OVERRIDE_MS (30UL * 60UL * 1000UL)
+
+// Cada cuanto se consulta el ClockId. Aparte del ciclo de WLED a proposito:
+// el marco tiene ping de ~2000ms, y meterle un tercer request cada 2s seria
+// castigarlo sin necesidad. Un dial lo cambia una persona, no un script.
+#define CLOCK_CHECK_INTERVAL_MS 10000
+
 // Minimo entre dos reinstalaciones de layout (EnterCustomControlMode). El
 // cambio de escena es caro comparado con un parche de texto, asi que se
 // limita para que un parpadeo de las luces no provoque una rafaga.

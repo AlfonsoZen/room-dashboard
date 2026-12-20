@@ -66,6 +66,26 @@ por si esta placa algún día absorbe audio o ML como la de `../wake-up-system`.
 mutex: se copia bajo lock y se trabaja sobre la copia, para no sostener el
 mutex durante I/O de red.
 
+### Override manual del dial (✅ verificado end-to-end)
+
+Vigila el `ClockId` cada 10 s. Si cambia sin que la placa lo haya pedido, cede
+el control del marco 30 min. Log real de la prueba (con ventana de 45 s):
+
+```
+[   831] instalando layout (1455 bytes)                    <- toma el control
+>>> persona cambia el dial a 92
+[ 18129] el dial cambio (61 -> 92): cediendo el control
+[ ~63s]  override vencido, retomando el control del marco
+[ 64012] instalando layout (1455 bytes)                    <- lo retoma
+```
+
+Dos detalles a no romper:
+- Toda la aritmetica de tiempo usa **restas de unsigned** (`now - inicio >=
+  ventana`), no deadlines precalculados: es lo unico seguro cuando `millis()`
+  da la vuelta a los ~49 dias.
+- `expected_clock_id` arranca en `-1` para que la primera lectura solo
+  establezca la linea base y no se lea como intervencion humana.
+
 ### Flujo del ciclo (cada `WLED_POLL_INTERVAL_MS` = 2 s)
 
 1. `wled_poll()` → `GET /json/state`, parsea `on`, `bri`, `seg[0].col[0]`.
@@ -89,7 +109,13 @@ Divoom **no publicó API oficial** para el Times Frame. Fuente principal:
 - `Channel/GetClockInfo` → devuelve `Brightness` y `ClockId`. Sirve de ping.
 - `Channel/GetOnOffScreen` → devuelve `OnOff`.
 - `Channel/SetBrightness` → **funciona de verdad**: cambia el brillo y se lee
-  de vuelta. Es el unico comando observado que responde `ReturnMessage: "OK"`.
+  de vuelta. Responde `ReturnMessage: "OK"`.
+- `Channel/SetClockSelectId` con `ClockId` → **funciona de verdad**, tambien
+  responde `"OK"`. Se uso para simular a una persona cambiando el dial y
+  probar el override.
+- Patron util: los comandos que de verdad hacen algo han respondido
+  `ReturnMessage: "OK"`; los que no hacen nada responden `""`. NO es regla
+  confiable (GetClockInfo responde `""` y si funciona), pero es una pista.
 - `Channel/GetAllConf` y `Device/GetDeviceTime` → responden `ReturnCode: 0`
   con **payload vacio**. Es decir: estan aceptados pero no implementados.
   Consecuencia grave: **`ReturnCode: 0` NO prueba que el comando hizo algo.**
