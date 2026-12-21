@@ -5,8 +5,36 @@
 
 namespace {
 
-// Ojo con el ancho: el slot va a FontSize 48 sobre 720 px utiles, asi que
-// pasarse de ~26 caracteres se corta. Los de abajo estan dentro.
+// Ojo con el ancho: el slot va a FontSize 48 sobre 760 px utiles. El marco
+// SI hace wrap, pero el elemento solo tiene alto para un renglon, asi que lo
+// que baja al segundo sale recortado.
+//
+// El limite es en PIXELES, no en caracteres: Orbitron-Black (UI_FONT_ID 414)
+// es proporcional, y dos frases de 26 caracteres miden 719 y 742. Medido el
+// 2026-12-21 con el TTF del propio marco (Device/GetLocalFontList da la ruta
+// en f.divoom-gz.com): la mas ancha es "Who's gonna carry the logs", 742 px.
+// Medir asi cualquier frase nueva de mas de ~24 caracteres.
+//
+// Por eso las citas van sin atribucion: el nombre del autor no cabe. Y por
+// eso varias estan recortadas respecto al original ("Who's gonna carry the
+// logs" por la frase completa, que son 41 caracteres).
+//
+// REGLA DE IDIOMA, fijada el 2026-12-21: la bolsa se parte por autor, no
+// por frase. Si el bestseller del autor se escribio en ingles, TODO su
+// bloque va en ingles -- sus titulos, sus frases marcadas y tambien las
+// glosas nuestras. Aplica a Goggins, Deida, Maltz, Newport y Holiday:
+// "Deep Work" no es "Trabajo profundo".
+//
+// Lo demas se queda en espanol: los preceptos estoicos y Marco, Seneca y
+// Epicteto, cuyo original es griego o latin, no ingles. Ahi el espanol es
+// una traduccion tan legitima como cualquier otra.
+//
+// No mezclar idiomas DENTRO de un bloque: era el estado anterior y se leia
+// como descuido.
+//
+// Bajar FontSize solo para las largas tampoco es opcion, porque
+// FontSize es geometria y cambiarla obliga a reinstalar el layout, o sea un
+// parpadeo cada 10 minutos (ver CLAUDE.md seccion 2).
 //
 // Sin acentos ni enes a proposito mientras no se confirme que la fuente del
 // marco (FontID 52) los renderiza.
@@ -39,6 +67,100 @@ const char *const kGreetings[] = {
     "Hola, jefe",
     "Esperando instrucciones",
     "rm -rf aburrimiento",
+
+    // --- Preceptos estoicos, con su definicion cuando cabe -------------
+    // El latin solo se explica a si mismo la mitad de las veces, asi que
+    // varios van en pareja: el precepto suelto y el precepto glosado.
+    "Memento mori",
+    "Memento mori: moriras",
+    "Memento vivere",
+    "Amor fati",
+    "Amor fati: amalo todo",
+    "Carpe diem",
+    "Carpe diem: toma el dia",
+    "Festina lente",
+    "Apresurate despacio",
+    "Premeditatio malorum",
+    "Imagina el mal primero",
+    "Dicotomia del control",
+    "Lo que no depende de ti",
+    "Ataraxia: calma sin ruido",
+    "Apatheia: sin pasiones",
+    "Sympatheia: todo conecta",
+    "Prosoche: atencion plena",
+    "Logos: el orden del todo",
+    "Virtud: lo unico bueno",
+    "Vive segun la naturaleza",
+    "Summum bonum: la virtud",
+
+    // --- Los tres de siempre: Marco, Seneca, Epicteto -------------------
+    "El obstaculo es el camino",
+    "Sufres mas en la cabeza",
+    "No falta tiempo, se tira",
+    "Quien teme, ya sufrio",
+    "Te hiere tu juicio",
+    "Ninguna cosa te ofende",
+    "Haz lo tuyo, callado",
+    "Se bueno, no lo discutas",
+    "La suerte es preparacion",
+    "No pidas, acepta",
+
+    // --- David Goggins ---------------------------------------------------
+    // Traducirlo lo mata: "lleva el bote tu solo" no es "Who's gonna carry
+    // the boats and the logs?".
+    "Stay hard",
+    "Can't hurt me",
+    "Callus your mind",
+    "You're only at 40%",
+    "Who's gonna carry the logs",
+    "Carry the boats and logs",
+    "Nobody's coming. Get up.",
+    "Your mind will quit first",
+    "Who are you when it hurts",
+    "Taking souls",
+    "The cookie jar",
+
+    // --- David Deida --------------------------------------------------
+    "Way of the Superior Man",
+    "Live at your edge",
+    "Know your purpose",
+    "Give your deepest gift",
+    "Love without holding back",
+    "Open your heart, always",
+    "Live open, not closed",
+
+    // --- Maxwell Maltz (Psycho-Cybernetics) -----------------------------
+    "Psycho-Cybernetics",
+    "Your self-image rules you",
+    "21 days to a new habit",
+    "You're a guided missile",
+    "Aim, correct, repeat",
+    "Error is just feedback",
+    "Act as if, then become",
+
+    // --- Cal Newport ----------------------------------------------------
+    // Titulos de libro y nombres de sus conceptos: tal cual. "Deep Work"
+    // no es "Trabajo profundo".
+    "Deep Work",
+    "Digital Minimalism",
+    "Slow productivity",
+    "So good they can't ignore",
+    "Embrace boredom",
+    "Attention residue",
+    "Time-block your day",
+    "Don't follow your passion",
+
+    // --- Ryan Holiday -----------------------------------------------------
+    // Ojo: "El obstaculo es el camino" sigue arriba, en el bloque de Marco
+    // Aurelio, que es de donde Holiday lo saco.
+    "The Obstacle Is the Way",
+    "Ego Is the Enemy",
+    "Stillness Is the Key",
+    "Discipline Is Destiny",
+    "Courage Is Calling",
+    "Alive time or dead time",
+    "Success blinds you",
+    "Talk depletes us",
 };
 
 constexpr size_t kCount = sizeof(kGreetings) / sizeof(kGreetings[0]);

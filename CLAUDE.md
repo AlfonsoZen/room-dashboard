@@ -25,7 +25,9 @@ git.
 Lo que v1 hace:
 
 - Espeja el color del segmento central de WLED en los 26 LEDs del marco.
-- Saludo aleatorio (28 variantes) rotando cada 10 min.
+- Saludo aleatorio (100 variantes: saludos, preceptos estoicos y citas de
+  autores -- estas en ingles, que es el original de sus libros) rotando
+  cada 10 min.
 - Linea de Luces: apagadas / nombre del preset de Alexa / escena + brillo.
 - Linea de Pomodoro, visible solo cuando hay sesion activa.
 - Cola de 3 logs estilo terminal (verde fosforo con decaimiento, ProggyClean)
