@@ -46,10 +46,21 @@
 // Cada cuanto se consulta el estado de WLED.
 #define WLED_POLL_INTERVAL_MS 2000
 
-// Cada cuanto se empujan los textos al marco, aunque nada haya cambiado.
-// Sirve de "keepalive" visual: si el marco se reinicia o alguien le cambia
-// el dial desde la app, el layout se vuelve a imponer.
-#define FRAME_FULL_REFRESH_MS 60000
+// Cada cuanto se REINSTALA el layout aunque nada haya cambiado. Es una red
+// de seguridad por si el marco pierde el modo custom sin que nos enteremos.
+//
+// Era 60000 y estaba mal: reinstalar se VE (el marco parpadea ~0.5s y
+// vuelve a aparecer exactamente lo mismo), asi que un minuto significaba un
+// parpadeo por minuto sin que nada hubiera cambiado. Reportado por el
+// usuario el 2026-12-20.
+//
+// Se subio a 30 min porque el caso que justificaba el refresco corto ya
+// tiene deteccion propia: main.cpp reinstala cuando el marco vuelve de
+// estar incomunicado (frame_came_back), y lo de "alguien cambio el dial" se
+// maneja cediendo el control, no reimponiendo el layout. Lo unico que este
+// respaldo cubre es un marco que se reinicie tan rapido que el sondeo de
+// CLOCK_CHECK_INTERVAL_MS no lo vea caer.
+#define FRAME_FULL_REFRESH_MS (30UL * 60UL * 1000UL)
 
 // --- Override manual del dial ---
 //

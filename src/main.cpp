@@ -135,21 +135,25 @@ void task_dashboard(void *pv) {
         RD_LOGW(TAG, "el marco NO responde; revisar FRAME_HOST en secrets.h");
     }
 
+#if SCENE_ASSETS_READY
     Scene last_scene = Scene::UNKNOWN;
+#endif
     uint32_t last_scene_change_ms = 0;
     uint32_t last_full_refresh_ms = 0;
     bool layout_installed = false;
+
+    // Estado con el que se construyo el layout vigente. Son los UNICOS tres
+    // datos del cuarto que cambian el DispList; ver el comentario largo en
+    // el bucle. -2 en el indice de arte porque -1 ya significa "sin arte".
+    int last_art_idx = -2;
+    bool last_pomo_active = false;
+    bool last_frame_reachable = false;
 
     // Override manual: ver MANUAL_OVERRIDE_MS en config.h. expected_clock_id
     // arranca en -1 ("todavia no se cual es") para que la primera lectura
     // solo establezca la linea base y no se interprete como intervencion.
     // Ultimo color empujado a los LEDs del marco. -1 = todavia ninguno.
     uint32_t last_greeting_ms = 0;
-
-    // Color con el que se instalo el layout vigente.
-    int16_t last_layout_r = -1, last_layout_g = -1, last_layout_b = -1;
-    uint8_t last_layout_bri = 0;
-    bool last_layout_on = false;
 
     int16_t last_amb_r = -1, last_amb_g = -1, last_amb_b = -1;
     bool last_amb_on = false;
@@ -244,35 +248,71 @@ void task_dashboard(void *pv) {
             }
         }
 
-        // El cuadro de color y el tinte de la linea de Luces viven en
-        // FontColor, que NO es parcheable: hay que reinstalar el layout.
-        // Se usa el mismo deadband que los LEDs para no reinstalar por
-        // variaciones imperceptibles.
-        const bool color_is_new =
-            (last_layout_r < 0) ||
-            (local.lights_on != last_layout_on) ||
-            (local.brightness != last_layout_bri) ||
-            (abs((int)local.r - last_layout_r) >= AMBIENT_COLOR_DEADBAND) ||
-            (abs((int)local.g - last_layout_g) >= AMBIENT_COLOR_DEADBAND) ||
-            (abs((int)local.b - last_layout_b) >= AMBIENT_COLOR_DEADBAND);
+        // --- Cuando REINSTALAR el layout -----------------------------
+        //
+        // Reinstalar se VE: el marco parpadea ~0.5s. Asi que la regla es
+        // reinstalar solo si el DispList de verdad va a quedar distinto, y
+        // dejar todo lo demas al parche de texto, que es invisible.
+        //
+        // Antes se reinstalaba por cambio de COLOR, con deadband de 6 por
+        // canal y comparacion EXACTA de brillo. Eso tenia sentido cuando el
+        // layout llevaba el cuadro de color y la linea de Luces, cuyo
+        // FontColor no es parcheable. Ya no existe ninguno de los dos: hoy
+        // todos los FontColor del layout son constantes.
+        //
+        // Lo unico que el estado del cuarto decide es CUAL de las seis
+        // imagenes esta en pantalla. Dos morados distintos dan el mismo
+        // art_index() y no justifican reinstalar nada.
+        //
+        // De paso, art_index() cubre gratis el cambio de dia a noche con las
+        // luces apagadas: ahi el color no se mueve y antes solo lo atrapaba
+        // el refresco ciego de 60s.
+        const int art_idx = art_index(local);
 
-        const bool scene_is_new = (local.scene != last_scene) || color_is_new;
+        const bool art_is_new = (art_idx != last_art_idx);
+        // El elemento del Pomodoro se AGREGA O NO al DispList, asi que su
+        // aparicion si cambia el layout.
+        const bool pomo_is_new = (local.pomodoro_active != last_pomo_active);
+        // El marco volvio de estar incomunicado: pudo haberse reiniciado, y
+        // al arrancar vuelve a su dial de fabrica. Hay que reimponerselo.
+        const bool frame_came_back = local.frame_reachable && !last_frame_reachable;
+#if SCENE_ASSETS_READY
+        // La escena solo elige la imagen de FONDO. Mientras no existan los
+        // JPG en el aparato no cambia nada en pantalla, y scene_from_rgb()
+        // es burda a proposito (D5): dejarla disparar reinstalaciones seria
+        // parpadear por un cambio invisible.
+        const bool scene_is_new = (local.scene != last_scene);
+#else
+        const bool scene_is_new = false;
+#endif
+
+        const bool layout_is_new = art_is_new || pomo_is_new || scene_is_new;
         const bool cooldown_ok = (now - last_scene_change_ms) >= SCENE_CHANGE_COOLDOWN_MS;
         const bool needs_refresh = (now - last_full_refresh_ms) >= FRAME_FULL_REFRESH_MS;
 
-        if (!layout_installed || needs_refresh || (scene_is_new && cooldown_ok)) {
+        if (!layout_installed || frame_came_back || needs_refresh ||
+            (layout_is_new && cooldown_ok)) {
             if (frame_install_layout(local)) {
                 layout_installed = true;
-                last_layout_r = local.r;
-                last_layout_g = local.g;
-                last_layout_b = local.b;
-                last_layout_bri = local.brightness;
-                last_layout_on = local.lights_on;
+                last_art_idx = art_idx;
+                last_pomo_active = local.pomodoro_active;
+#if SCENE_ASSETS_READY
                 last_scene = local.scene;
+#endif
                 last_scene_change_ms = now;
                 last_full_refresh_ms = now;
+            } else {
+                // Si fallo, que lo reintente el ciclo siguiente por la via
+                // de !layout_installed. Sin esto, una reinstalacion fallida
+                // justo cuando el marco vuelve se quedaria sin reintento
+                // hasta el refresco de respaldo, media hora despues.
+                layout_installed = false;
             }
         }
+
+        // Fuera del if a proposito: la transicion se consume siempre. Si la
+        // reinstalacion fallo, el reintento ya lo cubre layout_installed.
+        last_frame_reachable = local.frame_reachable;
 
         // El parche de texto es barato (~200B): se manda en cada ciclo.
         frame_patch_text(local);

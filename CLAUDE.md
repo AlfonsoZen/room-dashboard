@@ -136,12 +136,37 @@ Dos detalles a no romper:
 
 1. `wled_poll()` → `GET /json/state`, parsea `on`, `bri`, `seg[0].col[0]`.
 2. `scene_from_rgb()` clasifica el RGB en `Scene::{OFF,WARM,COOL,RED,FOCUS}`.
-3. Si cambió la escena (con cooldown de 5 s) **o** pasaron 60 s →
-   `frame_install_layout()` (caro, reinstala geometría y fondo).
-4. Siempre → `frame_patch_text()` (barato, ~200 B).
+3. Si el layout va a quedar **de verdad distinto** (con cooldown de 5 s) →
+   `frame_install_layout()` (caro, y **se ve**: el marco parpadea ~0.5 s).
+4. Siempre → `frame_patch_text()` (barato, ~200 B, invisible).
 
-El refresco cada 60 s es un keepalive visual: si el marco se reinicia o alguien
-le cambia el dial desde la app, el layout se vuelve a imponer solo.
+### Qué cuenta como "de verdad distinto" (corregido el 2026-12-20)
+
+Reinstalar parpadea, así que la regla es reinstalar **solo** cuando el
+`DispList` va a cambiar. Después de quitar el cuadro de color y la línea de
+Luces, **todos los `FontColor` del layout son constantes**, así que el color
+del cuarto ya no justifica reinstalar nada por sí mismo. Los disparadores son:
+
+| Disparador | Por qué |
+|---|---|
+| `art_index()` cambió | es *cuál* de las seis imágenes está en pantalla |
+| `pomodoro_active` cambió | ese elemento se agrega o no al `DispList` |
+| el marco volvió de estar incomunicado | pudo reiniciarse, y arranca en su dial |
+| respaldo cada 30 min | por si pierde el modo custom sin que nos enteremos |
+| la escena, **solo** si `SCENE_ASSETS_READY` | hoy la escena no pinta nada |
+
+⚠️ **El bug que esto arregló:** el keepalive era de 60 s y reinstalaba *a
+ciegas*. Resultado: un parpadeo por minuto que volvía a dibujar exactamente
+lo mismo. Además el disparador de color comparaba el brillo **sin deadband**,
+así que cualquier roce del dial de WLED reinstalaba para nada.
+
+⚠️ **No volver a meter el color como disparador** sin antes comprobar que
+algún `FontColor` del layout dependa de él. Si algún día se recupera el
+cuadro de color, ahí sí hace falta — y con deadband también en el brillo.
+
+✅ Usar `art_index()` y no el color cubre gratis un caso que antes solo
+atrapaba el refresco ciego: con las luces **apagadas**, el arte cambia de
+`cuarto-dia.png` a `cuarto-noche.png` por la hora, sin que el color se mueva.
 
 ---
 
