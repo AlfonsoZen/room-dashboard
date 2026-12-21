@@ -382,15 +382,23 @@ orden existe para no romper la sincronía con WLED ni el caché del marco.
       el borde en rojo/morado/noche y no en azul/cian.
 - [x] **B4.** `config.h`: `ART_BASE`→`/v3`, `ART_SIZE` 780, `ART_Y` 240.
       Compila: `pio run` SUCCESS, Flash 79.3 %, RAM 15.9 %.
-- [ ] **B5.** ⚠️ **`git push` de `assets/v3/` ANTES de flashear.** El marco
-      baja el arte de `raw.githubusercontent.com`, no de la LAN: sin el push
-      las seis URLs son 404 y el marco se queda sin imagen. Esperar unos
-      minutos por el caché de GitHub y verificar por tamaño (§3.5d).
-- [ ] **B6.** Flashear y **confirmar visualmente**. ⚠️ Es un cambio de largo
-      del `DispList` y de geometría: si algo sale descolocado, el culpable es
-      el caché por posición, y lo arregla el `frame_exit_custom()` del
-      arranque (que ya existe) o reiniciar el marco.
-- [ ] **B7.** Commit: `refactor: el reloj se va al Echo Spot; el arte crece a 780`.
+- [x] **B5.** `git push` de `assets/v3/` a **`main`** (el `ART_BASE` fija esa
+      rama, así que una rama aparte no habría servido). ✅ Las seis URLs
+      validadas contra el repo local: HTTP 200, `image/png`, sha256 idéntico,
+      IHDR 780×780 colortype 2.
+      > **No hubo que esperar caché.** El caché de §3.5d muerde al
+      > **sobrescribir** una URL existente; `/v3` son rutas nuevas y
+      > resolvieron al instante. Es justo para lo que sirve la convención de
+      > crear carpeta nueva en vez de pisar la anterior.
+- [x] **B6.** Flasheado por OTA (`POST /update`, 1,046,076 B en 7.7 s).
+      ✅ Verificado tras el reinicio: `firmware` pasó de `Dec 20 2026
+      01:52:16` a `20:10:21`, `uptime_s` 11, marco `reachable`, sin override,
+      y el log reporta `instalando layout (2682 bytes)` — ~140 B menos que
+      los 2819/2672 de antes, que es justo lo que pesaba el elemento `Time`.
+- [x] **B7.** Commits `0dc52d6` (código + arte) y `b8452bf` (docs).
+- [ ] **B8.** **Confirmación visual del usuario**: es lo único que la placa no
+      puede reportar. El firmware sabe que *mandó* el layout; que el marco
+      haya *dibujado* el PNG de 780 solo se ve mirándolo.
 
 ### Fase C — limpieza muerta (sin efecto visible)
 
