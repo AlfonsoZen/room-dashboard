@@ -170,65 +170,66 @@ String layout_build(const RoomState &state) {
 
     JsonArray list = doc["DispList"].to<JsonArray>();
 
-    // Reloj grande arriba. Se actualiza solo, no hay que parchearlo.
-    {
-        JsonObject o = list.add<JsonObject>();
-        o["ID"] = 1;
-        o["Type"] = "Time";
-        o["StartX"] = 40;
-        o["StartY"] = 60;
-        o["Width"] = FRAME_CANVAS_W - 80;
-        o["Height"] = 150;
-        o["Align"] = 2;
-        o["FontSize"] = 120;
-        o["FontID"] = UI_FONT_ID;
-        o["FontColor"] = COLOR_FG;
-        o["BgColor"] = COLOR_BG;
-    }
+    // AQUI IBA EL RELOJ (elemento Time, y 60..210). Se quito el 2026-12-20:
+    // hay un Echo Spot junto al marco y la hora ya la da el, mejor y con
+    // voz. Esa banda se le dio al pixel art (ART_SIZE 680 -> 780).
+    //
+    // OJO: quitar el reloj NO libera un slot de Text. El elemento Time no
+    // contaba contra el tope de 6 (verificado el 2026-12-20, ver config.h).
+    // Lo que libera son pixeles, no presupuesto.
+    //
+    // Y la placa SIGUE necesitando NTP: la hora elige entre el arte de dia
+    // y el de noche en art_index(). No borrar configTzTime() de main.cpp
+    // "porque ya no hay reloj" -- el sintoma seria arte nocturno a mediodia.
 
     // Los 6 slots de Text, que es el tope verificado del firmware.
     char pomo[32];
     pomodoro_line(state, pomo, sizeof(pomo));
 
-    add_text(list, SLOT_GREETING, 270, 48, COLOR_FG, greeting_current(), UI_FONT_ID);
+    // El saludo se queda y sube a la banda que dejo el reloj: pasa de ir
+    // debajo de la hora a ser la primera linea del marco.
+    add_text(list, SLOT_GREETING, 70, 48, COLOR_FG, greeting_current(), UI_FONT_ID);
     // Con 3 renglones de log sobran slots de los 6, asi que el Pomodoro ya
     // no sacrifica ninguno: entra entre el saludo y el pixel art cuando hay
     // sesion, y simplemente no se agrega cuando no la hay.
     const int log_lines = LOG_TAIL_LINES;
     if (state.pomodoro_active) {
-        add_text(list, SLOT_POMO, 340, 34, COLOR_OK, pomo, UI_FONT_ID);
+        add_text(list, SLOT_POMO, 150, 34, COLOR_OK, pomo, UI_FONT_ID);
     }
 
-    // Pixel art del cuarto, en el hueco entre Luces y los logs. Los Image
-    // tienen su propio tope (10) y no compiten con los 6 de Text.
+    // Pixel art del cuarto: ocupa casi todo el lienzo entre el saludo y la
+    // cola de logs. Los Image tienen su propio tope (10) y no compiten con
+    // los 6 de Text.
+    // LAS SEIS variantes se declaran SIEMPRE, en orden fijo. La activa va
+    // en su sitio y las otras cinco se mandan fuera de pantalla.
+    //
+    // El porque: el cache de bitmaps del marco indexa por (Type, indice
+    // entre elementos del mismo tipo) y nunca vuelve a pedir una URL que ya
+    // bajo. Con un solo elemento Image siempre era el "Image #0" y el
+    // aparato devolvia arte de otro color conforme el slot se ensuciaba.
+    //
+    // Declarandolas todas, el Image #2 SIEMPRE es cian y el #3 SIEMPRE es
+    // morado: cada slot guarda su propia imagen desde el principio y no hay
+    // nada que invalidar. Lo unico que cambia entre layouts es StartY, que
+    // si se refresca (igual que FontColor) al alternar el largo de la lista.
+    //
+    // Cuesta que las seis se descarguen la primera vez (~2 MB en total),
+    // pero despues el cambio de color es instantaneo y SIN parpadeo. La
+    // alternativa era ExitCustomControlMode, que limpia el cache pero
+    // muestra el dial de fabrica ~1s en cada cambio: inaceptable.
+    //
+    // El tope de elementos Image es 10, asi que seis caben de sobra.
     const int idx = art_index(state);
-    if (idx >= 0) {
-        // Rellenos invisibles para empujar el Image hasta SU posicion. Son
-        // elementos nativos de 1x1 fuera de pantalla; no cuentan contra el
-        // tope de 6 Text.
-        for (int k = 0; k < idx; k++) {
-            JsonObject f = list.add<JsonObject>();
-            f["ID"] = 40 + k;
-            f["Type"] = "Year";
-            f["StartX"] = 0;
-            f["StartY"] = FRAME_CANVAS_H + 200;
-            f["Width"] = 1;
-            f["Height"] = 1;
-            f["Align"] = 0;
-            f["FontSize"] = 8;
-            f["FontID"] = FRAME_FONT_ID;
-            f["FontColor"] = COLOR_BG;
-            f["BgColor"] = COLOR_BG;
-        }
-
+    for (int k = 0; k < ART_VARIANT_COUNT; k++) {
+        const bool activa = (k == idx);
         char url[200];
-        snprintf(url, sizeof(url), "%s/%s", ART_BASE, art_file(idx));
+        snprintf(url, sizeof(url), "%s/%s", ART_BASE, art_file(k));
 
         JsonObject o = list.add<JsonObject>();
-        o["ID"] = 30;
+        o["ID"] = 30 + k;
         o["Type"] = "Image";
-        o["StartX"] = ART_X;
-        o["StartY"] = ART_Y;
+        o["StartX"] = activa ? ART_X : 0;
+        o["StartY"] = activa ? ART_Y : (FRAME_CANVAS_H + 400);
         o["Width"] = ART_SIZE;
         o["Height"] = ART_SIZE;
         o["Align"] = 0;

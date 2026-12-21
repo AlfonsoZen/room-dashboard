@@ -15,6 +15,10 @@ String layout_text_patch(const RoomState &state);
 // invalidar el cache del marco antes de reinstalar.
 const char *art_variant(const RoomState &st);
 
+// Indice de la variante (0..5), o -1 si no hay arte para ese estado. Lo usa
+// main.cpp para detectar cuando hay que invalidar el cache del marco.
+int art_index(const RoomState &st);
+
 // Ruta de la imagen de fondo correspondiente a la escena.
 const char *layout_scene_asset(Scene scene);
 

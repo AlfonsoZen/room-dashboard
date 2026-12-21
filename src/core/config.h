@@ -216,16 +216,26 @@
 // host nuevo.
 //
 // Ventaja sobre adb: cambiar el arte es un git push, no un cable.
-// OJO con la carpeta /v2: ahi viven las imagenes con los canales R y B
+// OJO con la carpeta /v3: ahi viven las imagenes con los canales R y B
 // PRE-INVERTIDOS. El decodificador del marco los intercambia al dibujar
 // (verificado el 2026-12-20: la madera salia azul, la pared azul salia
 // cafe, el cubo Rubik azulado), asi que invertirlos en el archivo cancela
 // el error y en pantalla se ven bien.
 //
+// /v3 = las mismas de /v2 reescaladas a 780x780 (Lanczos) al quitarse el
+// reloj del layout. NO se recorto ni se recompuso nada: el encuadre es
+// identico en las seis, porque si una variante cambiara de encuadre el
+// cuarto "saltaria" de sitio al cambiar de color.
+//
 // La carpeta nueva ademas sirve de rompe-cache: el marco cachea el bitmap
 // por posicion-en-DispList y jamas vuelve a pedir la misma URL. Si hay que
-// corregir el arte otra vez, crear /v3 en vez de sobrescribir /v2.
-#define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets/v2"
+// corregir el arte otra vez, crear /v4 en vez de sobrescribir /v3.
+//
+// OJO: las imagenes las baja el marco de GitHub, no de la LAN. Un ART_BASE
+// nuevo NO sirve hasta que los PNG esten EN EL REMOTO (git push) y haya
+// pasado el cache de raw.githubusercontent (unos minutos). Flashear antes
+// de eso deja el marco sin arte y parece un bug del firmware.
+#define ART_BASE "https://raw.githubusercontent.com/AlfonsoZen/room-dashboard/main/assets/v3"
 // ART_SIZE tiene que coincidir EXACTO con las dimensiones del PNG en
 // assets/. VERIFICADO el 2026-12-20 tras seis rondas de pruebas: el marco
 // NO escala las imagenes. Un elemento Image solo dibuja si la imagen viene
@@ -234,9 +244,23 @@
 // No era el formato (JPEG vs PNG), ni el peso (un JPEG de 64 KB fallaba y
 // un PNG de 78 KB funcionaba), ni un techo de 300 px: era la coincidencia.
 // Si se cambia este numero, hay que regenerar los PNG al mismo tamano.
-#define ART_SIZE 680
+//
+// 680 -> 780 el 2026-12-20, al quitar el reloj: su banda (y 60..210) se le
+// dio al arte. 780 y no 800 (el ancho del lienzo) a proposito: deja 10 px
+// de margen por lado en vez de apostar a que el marco acepte un elemento
+// exactamente a ras del borde. Si no dibuja, el sintoma es que no hay
+// imagen -- no vale la pena arriesgar eso por 20 px.
+#define ART_SIZE 780
 #define ART_X ((FRAME_CANVAS_W - ART_SIZE) / 2)
-#define ART_Y 400
+
+// Arranca debajo del saludo (y 70..130) y de la linea de Pomodoro, que
+// aparece y desaparece en y 150..196. Termina en 1020, 90 px antes de que
+// empiece la cola de logs en LOG_FIRST_Y.
+#define ART_Y 240
+
+// Cuantas variantes de arte hay en assets/v3/. Todas se declaran en cada
+// layout; ver el comentario largo en layout.cpp.
+#define ART_VARIANT_COUNT 6
 
 // --- Cuadro de color del cuarto ---
 //
