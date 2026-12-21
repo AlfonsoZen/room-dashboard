@@ -188,7 +188,11 @@ String layout_build(const RoomState &state) {
 
     // El saludo se queda y sube a la banda que dejo el reloj: pasa de ir
     // debajo de la hora a ser la primera linea del marco.
-    add_text(list, SLOT_GREETING, 70, 48, COLOR_FG, greeting_current(), UI_FONT_ID);
+    // Va a 760 de ancho y no a los 720 comunes: "Who's gonna carry the logs"
+    // mide 742 en Orbitron a 48 y a 720 se partia en dos renglones, con el
+    // segundo recortado por el Height.
+    add_text(list, SLOT_GREETING, 70, 48, COLOR_FG, greeting_current(), UI_FONT_ID,
+             FRAME_CANVAS_W - 40);
     // Con 3 renglones de log sobran slots de los 6, asi que el Pomodoro ya
     // no sacrifica ninguno: entra entre el saludo y el pixel art cuando hay
     // sesion, y simplemente no se agrega cuando no la hay.
