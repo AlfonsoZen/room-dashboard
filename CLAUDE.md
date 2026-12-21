@@ -37,6 +37,24 @@ Lo que v1 hace:
 algo de lo de arriba, confirmar: al usuario le gusta como esta. Lo que venga
 son features nuevas, no rediseno.
 
+### Cambio a la base, aprobado el 2026-12-20: fuera el reloj
+
+El marco tenia un elemento `Time` grande arriba (y 60..210). **Se quito a
+peticion del usuario**: hay un Echo Spot justo al lado y la hora, las
+alarmas, los timers y el clima se quedan con Alexa. El marco se dedica a lo
+que Alexa no puede saber (WLED, la flota, el trabajo).
+
+Esa banda se le dio al pixel art: `ART_SIZE` 680 -> 780. El saludo **se
+queda** y sube al lugar que ocupaba el reloj.
+
+Dos cosas que suenan a corolario y son falsas:
+
+- Quitar el reloj **no libero ningun slot de `Text`**: el elemento `Time` no
+  contaba contra el tope de 6 (ver seccion 4.4). Libero pixeles.
+- La placa **sigue necesitando NTP**. La hora elige entre `cuarto-dia.png` y
+  `cuarto-noche.png` en `art_index()`. Borrar `configTzTime()` de
+  `main.cpp` "porque ya no hay reloj" deja arte nocturno a mediodia.
+
 ## 1. Estado real, hoy
 
 - ✅ **Compila limpio.** `pio run` → SUCCESS. Arduino core 2.0.17,
@@ -222,16 +240,20 @@ Encontradas el 2026-12-20 a lo largo de una sesion larga. Todas estan
 codificadas; **no "arreglar" ninguna sin releer esto**.
 
 ### a) La imagen debe venir al tamano EXACTO del elemento
-El marco **no escala**. Un `Image` de `Width/Height` 680 solo dibuja si el
-archivo mide 680x680. No era el formato, ni el peso (un JPEG de 64 KB
+El marco **no escala**. Un `Image` de `Width/Height` 780 solo dibuja si el
+archivo mide 780x780. No era el formato, ni el peso (un JPEG de 64 KB
 fallaba y un PNG de 78 KB funcionaba), ni un techo de 300 px: era la
-coincidencia. `ART_SIZE` y las dimensiones de `assets/v2/*.png` **tienen que
+coincidencia. `ART_SIZE` y las dimensiones de `assets/v3/*.png` **tienen que
 moverse juntos**.
+
+> Fue 680 hasta el 2026-12-20, cuando se quito el reloj y su banda se le dio
+> al arte. Subir el tamano **obliga** a regenerar las seis imagenes y, por el
+> punto (c), a publicarlas en una ruta nueva (`/v2` -> `/v3`).
 
 ### b) El decodificador intercambia los canales R y B
 Siempre, no solo en PNG de paleta. Se detecto mirando la escena y no las
 tiras: la madera salia azul, la pared azul cafe, el cubo Rubik azulado. Por
-eso `assets/v2/` tiene las imagenes con **R y B ya intercambiados**: el
+eso `assets/v3/` tiene las imagenes con **R y B ya intercambiados**: el
 error del marco las deja bien en pantalla.
 
 > Corolario: un color simetrico en R/B (como el morado #FF00FF) se ve
@@ -266,8 +288,13 @@ Lo que **NO** funciona, ya probado:
 ### d) raw.githubusercontent.com cachea unos minutos
 Cambiar un PNG en el repo **no** se refleja de inmediato. Hay que esperar y
 verificar por tamano antes de flashear, o se depura un fantasma. Si hay que
-corregir arte, **crear `/v3`** en vez de sobrescribir `/v2`: una ruta nueva
+corregir arte, **crear `/v4`** en vez de sobrescribir `/v3`: una ruta nueva
 evita de paso el cache del punto (c).
+
+> Y el marco baja el arte de GitHub, no de la LAN: un `ART_BASE` nuevo no
+> sirve de nada hasta que los PNG esten **empujados al remoto**. Flashear
+> antes del `git push` deja el marco sin imagen y parece un bug del
+> firmware.
 
 ## 4. Trampas del firmware del marco (ya codificadas, no "arreglar")
 
