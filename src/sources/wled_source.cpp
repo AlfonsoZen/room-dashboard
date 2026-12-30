@@ -129,9 +129,11 @@ bool wled_poll(RoomState *state) {
     // asi que aplicar cualquiera COLAPSA la topologia de 3 y seg[1] deja de
     // existir. Sin este fallback, el marco se quedaba mostrando el ultimo
     // color conocido -- no crasheaba, pero mentia.
-    JsonArrayConst col = doc["seg"][WLED_MAIN_SEGMENT]["col"][0];
+    JsonObjectConst seg = doc["seg"][WLED_MAIN_SEGMENT];
+    JsonArrayConst col = seg["col"][0];
     if (col.isNull() || col.size() < 3) {
-        col = doc["seg"][0]["col"][0];
+        seg = doc["seg"][0];
+        col = seg["col"][0];
         ESP_LOGD(TAG, "seg[%d] no existe (preset de 1 segmento), usando seg[0]",
                  WLED_MAIN_SEGMENT);
     }
@@ -141,6 +143,10 @@ bool wled_poll(RoomState *state) {
         state->g = col[1] | 0;
         state->b = col[2] | 0;
     }
+
+    // Mismo segmento que el color: si el Pomodoro toma las centrales, el
+    // marco vuelve al color fijo aunque los laterales sigan con la musica.
+    state->music_mode = state->lights_on && ((seg["fx"] | -1) == WLED_MUSIC_FX);
 
     // ps = -1 cuando no hay preset activo. Tambien puede venir como 0.
     int16_t ps = doc["ps"] | -1;

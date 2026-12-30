@@ -28,6 +28,10 @@ struct RoomState {
     // informativo decir "Aurora" que "Morado 80%".
     int16_t preset_id;
 
+    // Modo Musica activo en el segmento principal (ver WLED_MUSIC_FX). Los
+    // LEDs del marco pasan a reaccionar a su propio microfono.
+    bool music_mode;
+
     // --- derivado ---
     Scene scene;
 

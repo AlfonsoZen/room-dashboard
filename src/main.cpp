@@ -157,6 +157,7 @@ void task_dashboard(void *pv) {
 
     int16_t last_amb_r = -1, last_amb_g = -1, last_amb_b = -1;
     bool last_amb_on = false;
+    bool last_amb_music = false;
 
     int32_t expected_clock_id = -1;
     uint32_t last_clock_check_ms = 0;
@@ -320,7 +321,10 @@ void task_dashboard(void *pv) {
         // --- Espejo de los LEDs ---------------------------------------
         // Solo se manda cuando el color cambio de verdad: el marco es lento
         // y no vale la pena gastarle un request por ruido imperceptible.
-        const bool amb_state_changed = (local.lights_on != last_amb_on);
+        // El modo Musica cuenta como cambio aunque el color sea el mismo:
+        // pasar de azul fijo a Musica en azul tiene que encender EqOnOff.
+        const bool amb_state_changed = (local.lights_on != last_amb_on) ||
+                                       (local.music_mode != last_amb_music);
         const bool amb_color_changed =
             (last_amb_r < 0) ||
             (abs((int)local.r - last_amb_r) >= AMBIENT_COLOR_DEADBAND) ||
@@ -334,10 +338,12 @@ void task_dashboard(void *pv) {
                 if (pct < AMBIENT_MIN_BRIGHTNESS) {
                     pct = AMBIENT_MIN_BRIGHTNESS;
                 }
-                ok = frame_set_ambient_light(local.r, local.g, local.b, pct);
+                ok = frame_set_ambient_light(local.r, local.g, local.b, pct,
+                                             local.music_mode);
                 if (ok) {
-                    RD_LOGI(TAG, "LEDs #%02X%02X%02X al %u%%",
-                             local.r, local.g, local.b, (unsigned)pct);
+                    RD_LOGI(TAG, "LEDs #%02X%02X%02X al %u%%%s",
+                             local.r, local.g, local.b, (unsigned)pct,
+                             local.music_mode ? " (musica)" : "");
                 }
             } else {
                 ok = frame_ambient_off();
@@ -351,6 +357,7 @@ void task_dashboard(void *pv) {
                 last_amb_g = local.g;
                 last_amb_b = local.b;
                 last_amb_on = local.lights_on;
+                last_amb_music = local.music_mode;
             }
         }
         // --------------------------------------------------------------

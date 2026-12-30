@@ -29,6 +29,11 @@
 // espeje los laterales estaria mostrando el beat, no el estado del cuarto.
 #define WLED_MAIN_SEGMENT 1
 
+// Efecto de WLED que significa "modo Musica": 132 = Gravimeter, VERIFICADO
+// el 2026-12-29 contra /json/effects. Se detecta por efecto y no por preset
+// porque Alexa lo activa sin preset (WLED reporta ps: -1).
+#define WLED_MUSIC_FX 132
+
 // Timeout por request HTTP. MEDIDO el 2026-12-19: WLED responde en 90-140ms,
 // pero el marco tiene ping de ~2000ms con 50% de perdida de paquetes (no es
 // un aparato rapido en red). 8s deja margen para un reintento interno suyo
@@ -324,6 +329,11 @@
 // Quedan sin explorar los efectos 2-11. Si algun dia molesta que el 1
 // anime, ahi habria que buscar uno que llene la barra y se quede quieto.
 #define AMBIENT_EFFECT 1
+
+// Efecto en modo Musica (EqOnOff = 1). VERIFICADO visualmente el 2026-12-30:
+// con 0 los LEDs reaccionan a la musica; con 1 el marco acepta y guarda
+// EqOnOff = 1 pero NO reaccionan.
+#define AMBIENT_EFFECT_MUSIC 0
 
 // Cambio minimo por canal para volver a mandar el color. Evita gastarle
 // requests al marco (que responde lento) por variaciones imperceptibles.

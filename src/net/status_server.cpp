@@ -52,6 +52,7 @@ void handle_root() {
     wled["failures"] = s.wled_failures;
     wled["lights_on"] = s.lights_on;
     wled["brightness"] = s.brightness;
+    wled["music_mode"] = s.music_mode;
     JsonArray col = wled["color"].to<JsonArray>();
     col.add(s.r);
     col.add(s.g);

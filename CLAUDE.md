@@ -222,8 +222,12 @@ Divoom **no publicó API oficial** para el Times Frame. Fuente principal:
 {"Color":"#rrggbb","Brightness":0-100,"EqOnOff":0|1,"ColorCycle":0|1,"SelectEffect":0}
 ```
 
-`EqOnOff: 1` = los LEDs reaccionan al microfono. El firmware fuerza `0` para
-que sigan al cuarto y no a la musica.
+`EqOnOff: 1` = los LEDs reaccionan a la musica, **pero solo con
+`SelectEffect: 0`** (✅ visto el 2026-12-30; con `SelectEffect: 1` el marco
+guarda el `EqOnOff: 1` y no reacciona). El firmware lo prende cuando el
+segmento central de WLED corre Gravimeter (`WLED_MUSIC_FX`, el modo Musica de
+`../cob-rgbw-led-strip`); fuera de ahi manda `EqOnOff: 0` con
+`SelectEffect: 1`, para que sigan el color del cuarto.
 
 **Mandar los cinco campos siempre:** omitir alguno deja el valor anterior, asi
 que el resultado dependeria de lo ultimo que haya tocado la app.

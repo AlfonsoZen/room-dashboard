@@ -59,7 +59,10 @@ bool frame_exit_custom();
 //
 // Se mandan los cinco siempre: omitir alguno deja el valor anterior, y eso
 // hace que el resultado dependa de lo ultimo que haya tocado la app.
-bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100);
+//
+// eq_on = true: los LEDs reaccionan al microfono del marco (modo Musica).
+bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100,
+                             bool eq_on);
 
 // Apaga los LEDs (brillo 0), para espejar las luces del cuarto apagadas.
 bool frame_ambient_off();

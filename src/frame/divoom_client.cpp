@@ -94,7 +94,7 @@ bool set_ambient(const char *hex, uint8_t brightness, bool eq_on) {
     doc["Brightness"] = constrain(brightness, 0, 100);
     doc["EqOnOff"] = eq_on ? 1 : 0;
     doc["ColorCycle"] = 0;
-    doc["SelectEffect"] = AMBIENT_EFFECT;
+    doc["SelectEffect"] = eq_on ? AMBIENT_EFFECT_MUSIC : AMBIENT_EFFECT;
 
     String out;
     serializeJson(doc, out);
@@ -103,12 +103,13 @@ bool set_ambient(const char *hex, uint8_t brightness, bool eq_on) {
 
 } // namespace
 
-bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100) {
+bool frame_set_ambient_light(uint8_t r, uint8_t g, uint8_t b, uint8_t brightness_0_100,
+                             bool eq_on) {
     char hex[8];
     snprintf(hex, sizeof(hex), "#%02X%02X%02X", r, g, b);
-    // eq_on = false: un color fijo que espeja las tiras. Dejarlo en true
-    // haria que los LEDs siguieran la musica y no el estado del cuarto.
-    return set_ambient(hex, brightness_0_100, false);
+    // eq_on = false: un color fijo que espeja las tiras. true solo en modo
+    // Musica: ahi se quiere que sigan al microfono.
+    return set_ambient(hex, brightness_0_100, eq_on);
 }
 
 bool frame_ambient_off() {
