@@ -240,7 +240,7 @@
 //
 // /v3 = las mismas de /v2 reescaladas a 780x780 (Lanczos) al quitarse el
 // reloj del layout. NO se recorto ni se recompuso nada: el encuadre es
-// identico en las seis, porque si una variante cambiara de encuadre el
+// identico en todas, porque si una variante cambiara de encuadre el
 // cuarto "saltaria" de sitio al cambiar de color.
 //
 // La carpeta nueva ademas sirve de rompe-cache: el marco cachea el bitmap
@@ -276,7 +276,7 @@
 
 // Cuantas variantes de arte hay en assets/v3/. Todas se declaran en cada
 // layout; ver el comentario largo en layout.cpp.
-#define ART_VARIANT_COUNT 6
+#define ART_VARIANT_COUNT 7
 
 // --- Cuadro de color del cuarto ---
 //

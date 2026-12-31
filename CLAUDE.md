@@ -151,7 +151,7 @@ del cuarto ya no justifica reinstalar nada por sí mismo. Los disparadores son:
 
 | Disparador | Por qué |
 |---|---|
-| `art_index()` cambió | es *cuál* de las seis imágenes está en pantalla |
+| `art_index()` cambió | es *cuál* de las siete imágenes está en pantalla |
 | `pomodoro_active` cambió | ese elemento se agrega o no al `DispList` |
 | el marco volvió de estar incomunicado | pudo reiniciarse, y arranca en su dial |
 | respaldo cada 30 min | por si pierde el modo custom sin que nos enteremos |
@@ -278,7 +278,7 @@ coincidencia. `ART_SIZE` y las dimensiones de `assets/v3/*.png` **tienen que
 moverse juntos**.
 
 > Fue 680 hasta el 2026-12-20, cuando se quito el reloj y su banda se le dio
-> al arte. Subir el tamano **obliga** a regenerar las seis imagenes y, por el
+> al arte. Subir el tamano **obliga** a regenerar todas las imagenes y, por el
 > punto (c), a publicarlas en una ruta nueva (`/v2` -> `/v3`).
 
 ### b) El decodificador intercambia los canales R y B

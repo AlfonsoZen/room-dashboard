@@ -111,6 +111,11 @@ int art_index(const RoomState &st) {
     // Vecinos del morado: mas vale una variante cercana que un hueco.
     if (strcmp(c, "magenta") == 0) return 3;
     if (strcmp(c, "rosa") == 0)    return 3;
+    // El 6 va DESPUES de dia/noche y no junto a los colores a proposito: el
+    // cache del marco es por posicion, asi que las variantes nuevas se
+    // agregan al final y nunca se renumeran las que ya existen.
+    if (strcmp(c, "naranja") == 0) return 6;
+    if (strcmp(c, "ambar") == 0)   return 6;
     return -1;
 }
 
@@ -122,6 +127,7 @@ const char *art_file(int idx) {
         case 3: return "cuarto-morado.png";
         case 4: return "cuarto-dia.png";
         case 5: return "cuarto-noche.png";
+        case 6: return "cuarto-naranja.png";
         default: return nullptr;
     }
 }
@@ -204,8 +210,8 @@ String layout_build(const RoomState &state) {
     // Pixel art del cuarto: ocupa casi todo el lienzo entre el saludo y la
     // cola de logs. Los Image tienen su propio tope (10) y no compiten con
     // los 6 de Text.
-    // LAS SEIS variantes se declaran SIEMPRE, en orden fijo. La activa va
-    // en su sitio y las otras cinco se mandan fuera de pantalla.
+    // TODAS las variantes se declaran SIEMPRE, en orden fijo. La activa va
+    // en su sitio y las demas se mandan fuera de pantalla.
     //
     // El porque: el cache de bitmaps del marco indexa por (Type, indice
     // entre elementos del mismo tipo) y nunca vuelve a pedir una URL que ya
@@ -217,12 +223,12 @@ String layout_build(const RoomState &state) {
     // nada que invalidar. Lo unico que cambia entre layouts es StartY, que
     // si se refresca (igual que FontColor) al alternar el largo de la lista.
     //
-    // Cuesta que las seis se descarguen la primera vez (~2 MB en total),
+    // Cuesta que todas se descarguen la primera vez (~3 MB en total),
     // pero despues el cambio de color es instantaneo y SIN parpadeo. La
     // alternativa era ExitCustomControlMode, que limpia el cache pero
     // muestra el dial de fabrica ~1s en cada cambio: inaceptable.
     //
-    // El tope de elementos Image es 10, asi que seis caben de sobra.
+    // El tope de elementos Image es 10: con siete variantes quedan tres libres.
     const int idx = art_index(state);
     for (int k = 0; k < ART_VARIANT_COUNT; k++) {
         const bool activa = (k == idx);

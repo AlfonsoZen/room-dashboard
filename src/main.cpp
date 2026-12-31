@@ -261,7 +261,7 @@ void task_dashboard(void *pv) {
         // FontColor no es parcheable. Ya no existe ninguno de los dos: hoy
         // todos los FontColor del layout son constantes.
         //
-        // Lo unico que el estado del cuarto decide es CUAL de las seis
+        // Lo unico que el estado del cuarto decide es CUAL de las
         // imagenes esta en pantalla. Dos morados distintos dan el mismo
         // art_index() y no justifican reinstalar nada.
         //
